@@ -173,10 +173,16 @@ if (!paths.length && doxygenIndex === -1) {
 			case ".cjs":
 				execute("biome", ["check", path]);
 				break;
-			case ".rs":
-				execute("cargo", ["fmt", "--check"]);
-				execute("cargo", ["clippy", "--", "-D", "warnings"]);
+			case ".rs": {
+				// Cargo runs crate-wide, so it needs the crate that owns the
+				// file; the repository root is not always a crate.
+				const crateDir = dirname(resolve(path));
+				execute("cargo", ["fmt", "--check"], crateDir);
+				execute("cargo", ["clippy", "--", "-D", "warnings"], crateDir);
+				// Doctests are executable contracts: run them.
+				execute("cargo", ["test", "--doc"], crateDir);
 				break;
+			}
 			case ".c":
 			case ".h":
 			case ".cc":

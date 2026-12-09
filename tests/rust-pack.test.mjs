@@ -591,3 +591,76 @@ process.exit(1);
 		assert.match(finding, /Exit: 1/);
 	});
 });
+
+test("discovers documented const, static, type, and union items", async () => {
+	assert.deepEqual(
+		await gateFindings(
+			"example.rs",
+			`//! Summary: Unit-kinds probe.
+
+/// A public constant.
+pub const MAX_RETRIES: u8 = 3;
+
+/// A public static.
+pub static GLOBAL: u8 = 1;
+
+/// A public type alias.
+pub type StageKey = &'static str;
+
+/// A public union.
+pub union Bits {
+	pub raw: u32,
+}
+`,
+		),
+		[],
+	);
+});
+
+test("reports undocumented const, static, type, and union items", async () => {
+	const findings = await gateFindings(
+		"example.rs",
+		`//! Summary: Unit-kinds probe.
+
+pub const MAX_RETRIES: u8 = 3;
+
+pub static GLOBAL: u8 = 1;
+
+pub type StageKey = &'static str;
+
+pub union Bits {
+	pub raw: u32,
+}
+`,
+	);
+	assert.equal(findings.length, 4);
+	for (const name of ["MAX_RETRIES", "GLOBAL", "StageKey", "Bits"]) {
+		assert.ok(
+			findings.some((line) =>
+				line.includes(`Missing unit documentation for '${name}'`),
+			),
+			`expected a missing-documentation finding for ${name}`,
+		);
+	}
+});
+
+test("ignores private const, static, type, and union items", async () => {
+	assert.deepEqual(
+		await gateFindings(
+			"example.rs",
+			`//! Summary: Unit-kinds probe.
+
+const MAX_RETRIES: u8 = 3;
+
+static GLOBAL: u8 = 1;
+
+type StageKey = &'static str;
+
+union Bits {
+	pub raw: u32,
+}
+`,
+		),
+		[],
+	);
+});
