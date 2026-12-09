@@ -76,6 +76,30 @@ function readJsonOrNull(path) {
 }
 
 /**
+ * Validates an optional declared list of prefixes or patterns.
+ *
+ * The engine reads three optional profile keys as lists — codec header skip
+ * prefixes, units doc-binding attribute prefixes, and formatter unavailable
+ * patterns — and each validates when declared: present means an array of
+ * non-empty strings, and anything else names its profile at load instead of
+ * being silently ignored.
+ *
+ * @param {unknown} declared - The declared list value.
+ * @param {string} path - Profile file path for error messages.
+ * @param {string} label - Human name of the declaration for the message.
+ * @returns {string | null} Validation error, or null when the list is valid or absent.
+ */
+function validateStringList(declared, path, label) {
+	if (declared === undefined) return null;
+	if (
+		!Array.isArray(declared) ||
+		declared.some((entry) => typeof entry !== "string" || entry === "")
+	)
+		return `${path} declares an invalid ${label}`;
+	return null;
+}
+
+/**
  * Validates the header syntax tokens a codec declaration carries.
  *
  * Line syntax names a line token; block and docstring syntax name open and
@@ -92,6 +116,12 @@ function validateCodec(profile, path) {
 		!HEADER_SYNTAXES.has(codec.headerSyntax)
 	)
 		return `${path} declares an unsupported header syntax`;
+	const skipError = validateStringList(
+		codec.headerSkipPrefixes,
+		path,
+		"codec header skip prefixes",
+	);
+	if (skipError) return skipError;
 	if (codec.headerSyntax === "line") {
 		if (typeof codec.headerToken !== "string" || codec.headerToken === "")
 			return `${path} declares no header token`;
@@ -125,6 +155,12 @@ function validateFormatter(formatter, path) {
 		!DEPENDENCY_SOURCES.has(dependency.source)
 	)
 		return `${path} declares an unsupported formatter dependency source`;
+	const patternsError = validateStringList(
+		formatter.unavailablePatterns,
+		path,
+		"formatter unavailable patterns",
+	);
+	if (patternsError) return patternsError;
 	if (
 		formatter.settingsKey !== undefined &&
 		typeof formatter.settingsKey !== "string"
@@ -148,6 +184,14 @@ function validateFormatter(formatter, path) {
 function validateProfile(profile, path) {
 	if (!profile || typeof profile !== "object")
 		return `${path} is not an object`;
+	// The doc-binding keys a units declaration carries validate when declared,
+	// whichever profile shape carries them.
+	const bindingError = validateStringList(
+		profile.units?.docBinding?.attributePrefixes,
+		path,
+		"doc binding attribute prefixes",
+	);
+	if (bindingError) return bindingError;
 	if (typeof profile.id !== "string" || !PROFILE_ID_PATTERN.test(profile.id))
 		return `${path} declares no valid profile id`;
 	if (

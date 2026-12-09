@@ -52,10 +52,12 @@ export function skipPreamble(content, profile) {
  */
 function collectLineHeader(content, profile, fromOffset) {
 	const token = profile.codec.headerToken;
+	const skipPrefixes = profile.codec.headerSkipPrefixes;
 	const lines = [];
 	let offset = fromOffset;
 	let line = content.slice(0, fromOffset).split("\n").length;
 	let sawBlank = false;
+	let startLine = line;
 	const remaining = content.slice(fromOffset);
 	const rawLines = remaining.split("\n");
 	for (let index = 0; index < rawLines.length; index += 1) {
@@ -70,11 +72,23 @@ function collectLineHeader(content, profile, fromOffset) {
 			offset += raw.length + 1;
 			continue;
 		}
+		// A declared skip prefix (Rust's inner attributes) is skipped wherever
+		// it appears relative to the token lines: never header text, never the
+		// header's end.
+		if (
+			Array.isArray(skipPrefixes) &&
+			skipPrefixes.some((prefix) => raw.trimStart().startsWith(prefix))
+		) {
+			line += 1;
+			offset += raw.length + 1;
+			continue;
+		}
 		if (raw.startsWith(token)) {
 			if (sawBlank) {
 				// Blank lines before the header are tolerated; header found after them.
 				sawBlank = false;
 			}
+			if (lines.length === 0) startLine = line;
 			lines.push(raw.slice(token.length));
 			line += 1;
 			offset += raw.length + 1;
@@ -86,7 +100,7 @@ function collectLineHeader(content, profile, fromOffset) {
 		present: lines.length > 0,
 		text: lines,
 		endOffset: offset,
-		startLine: line - lines.length,
+		startLine: lines.length > 0 ? startLine : line,
 	};
 }
 
@@ -255,22 +269,73 @@ function spellingsOf(declared) {
 }
 
 /**
+ * Counts the net bracket depth one line contributes.
+ *
+ * `([{` each open at +1 and `)]}` each close at −1, so the lines of a
+ * multi-line attribute sum to zero once the attribute closes.
+ *
+ * @param {string} text - Line to measure, already trimStart-ed.
+ * @returns {number} Net bracket depth of the line.
+ */
+function netBracketDepth(text) {
+	let depth = 0;
+	for (const character of text) {
+		if (character === "(" || character === "[" || character === "{") depth += 1;
+		else if (character === ")" || character === "]" || character === "}")
+			depth -= 1;
+	}
+	return depth;
+}
+
+/**
  * Collects the line-token documentation block directly above a unit offset.
+ *
+ * A profile that declares doc-binding attribute prefixes lets the walk skip
+ * `#[...]` attribute chains between the document and the unit: the token
+ * check runs first so document lines are never eaten, and the running net
+ * bracket depth keeps a multi-line attribute skipped whole.
  *
  * @param {string} content - Complete candidate content.
  * @param {number} unitOffset - Character offset of the unit declaration.
  * @param {string} token - Line token introducing each documentation line.
+ * @param {string[]} [attributePrefixes] - Declared prefixes opening an attribute line.
  * @returns {string[] | null} Documentation lines without their token, or null when absent.
  */
-function collectPrecedingLines(content, unitOffset, token) {
+function collectPrecedingLines(content, unitOffset, token, attributePrefixes) {
+	const prefixes = Array.isArray(attributePrefixes) ? attributePrefixes : [];
+	const attributeWalk = prefixes.length > 0;
 	const before = content.slice(0, unitOffset).split("\n");
 	while (before.length > 0 && before[before.length - 1].trim() === "")
 		before.pop();
 	const docLines = [];
+	let attributeDepth = 0;
 	while (before.length > 0) {
 		const raw = before[before.length - 1].replace(/\r$/, "");
-		if (!raw.trimStart().startsWith(token)) break;
-		docLines.unshift(raw.trimStart().slice(token.length));
+		const trimmed = raw.trimStart();
+		if (trimmed.startsWith(token)) {
+			docLines.unshift(trimmed.slice(token.length));
+			before.pop();
+			continue;
+		}
+		const net = netBracketDepth(trimmed);
+		const opensAttribute = prefixes.some((prefix) =>
+			trimmed.startsWith(prefix),
+		);
+		// A declared-prefix pack walks attribute chains: inside a region, on
+		// a line opening one, or on a closer-only line whose opener sits
+		// below — the upward walk meets a multi-line attribute's closers
+		// before its opener, so the running depth dips negative and returns
+		// to zero at the opener. A pack declaring no prefixes walks exactly
+		// the token lines it always walked.
+		//
+		// ponytail: bracket counting is string-blind — a bracket inside an
+		// attribute string can skew the depth by a line. Upgrade path:
+		// grammar-declared attribute node ranges.
+		const insideAttribute =
+			attributeWalk &&
+			(opensAttribute || attributeDepth > 0 || attributeDepth + net < 0);
+		if (!insideAttribute) break;
+		attributeDepth += net;
 		before.pop();
 	}
 	return docLines.length > 0 ? docLines : null;
@@ -381,6 +446,7 @@ export function decodeUnitDoc(content, unitOffset, profile) {
 			content,
 			unitOffset,
 			binding?.token ?? profile.codec.headerToken,
+			binding?.attributePrefixes,
 		);
 	if (!lines) return null;
 	const sectionSpellings = profile.units?.sections ?? {};

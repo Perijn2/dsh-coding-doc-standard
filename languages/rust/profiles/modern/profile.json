@@ -15,11 +15,13 @@
 		"args": ["--emit", "stdout"],
 		"cleanExit": [0],
 		"diagnostics": "stderr",
-		"unavailableHint": "Install the Rust toolchain so rustfmt is on PATH, or switch formatRust off in the coding-doc-standard settings."
+		"unavailablePatterns": ["is not installed for the toolchain"],
+		"unavailableHint": "Run rustup component add rustfmt to install the component for this toolchain, or switch formatRust off in the coding-doc-standard settings."
 	},
 	"codec": {
 		"headerSyntax": "line",
 		"headerToken": "//!",
+		"headerSkipPrefixes": ["#!["],
 		"fields": {
 			"author": "Author:",
 			"summary": "Summary:",
@@ -35,7 +37,17 @@
 		"query": "queries/units.scm",
 		"docBinding": {
 			"syntax": "line",
-			"token": "///"
+			"token": "///",
+			"attributePrefixes": ["#["]
+		},
+		"sections": {
+			"parameters": "# Parameters",
+			"returns": "# Returns",
+			"errors": "# Errors",
+			"panics": "# Panics",
+			"safety": "# Safety",
+			"examples": "# Examples",
+			"notes": "# Notes"
 		}
 	},
 	"naming": {

@@ -188,7 +188,8 @@ function unavailable(formatter, policy) {
  *
  * `finding` is the gate-facing message (null when clean); `formatted` carries
  * stdout for stdout-diff check modes, which is the text write-through tools
- * need; `unavailable` marks the policy-gated missing-binary degradation.
+ * need; `unavailable` marks the policy-gated degradation of a missing binary
+ * or a declared unavailable-pattern signature.
  *
  * @param {string} binary - Resolved executable path or command name.
  * @param {object} formatter - Formatter declaration.
@@ -226,6 +227,22 @@ async function runStdinCapture(
 	// policy-gated unavailable notice instead of a hard validation failure,
 	// so "use it if it exists" holds for external-command formatters.
 	if (result.code === null && result.error?.code === "ENOENT")
+		return {
+			finding: unavailable(formatter, policy),
+			formatted: null,
+			unavailable: true,
+		};
+	// A toolchain shim that runs but reports the component missing exits
+	// nonzero with the signature in its output; a declared unavailablePatterns
+	// entry matching the captured output degrades it to the same
+	// policy-gated unavailable notice as a missing binary.
+	const unavailablePatterns = Array.isArray(formatter.unavailablePatterns)
+		? formatter.unavailablePatterns
+		: [];
+	if (
+		!clean.includes(result.code) &&
+		unavailablePatterns.some((pattern) => output.includes(pattern))
+	)
 		return {
 			finding: unavailable(formatter, policy),
 			formatted: null,
