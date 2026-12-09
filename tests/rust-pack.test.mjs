@@ -664,3 +664,109 @@ union Bits {
 		[],
 	);
 });
+
+test("binds a doc across a blank line and an attribute chain", async () => {
+	// The reviewer's blocker position: doc, blank, attribute, item. rustdoc
+	// attaches across blank lines and attributes, so the gate must too.
+	assert.deepEqual(
+		await gateFindings(
+			"example.rs",
+			`//! Summary: Blank-bind probe for the reviewer's blocker.
+
+/// Doc line.
+
+#[derive(Debug)]
+pub struct Total;
+`,
+		),
+		[],
+	);
+});
+
+test("a blank line above a collected doc still ends the doc block", async () => {
+	// The blank-line tolerance must not run past a collected doc: the stray
+	// parameters section above the blank must not bind to Bounded.
+	assert.deepEqual(
+		await gateFindings(
+			"example.rs",
+			`//! Summary: Blank-break probe.
+
+/// # Parameters
+///
+/// * \`stray\` - no direction.
+
+/// The real doc.
+pub struct Bounded;
+`,
+		),
+		[],
+	);
+});
+
+// The mod item the two ceiling tests share: a block item with a doc that
+// carries a direction-less parameters bullet, sitting directly above the
+// probe item's doc.
+const CEILING_PROBE = `//! Summary: Ceiling probe.
+
+mod inner {
+    /// Inner doc.
+    ///
+    /// # Parameters
+    ///
+    /// * \`x\` - no direction.
+    pub fn inner_fn() {}
+}
+`;
+
+test("a blank line ends the ceiling walk and the unit binds", async () => {
+	// Control for the recorded depth-dip ceiling: the blank line ends the
+	// walk, so Next binds its own doc. inner_fn's directionless bullet is
+	// its own legitimate finding, not a leak.
+	const findings = await gateFindings(
+		"example.rs",
+		`${CEILING_PROBE}
+/// Outer doc.
+#[derive(Debug)]
+pub struct Next;
+`,
+	);
+	assert.equal(findings.length, 1);
+	assert.match(findings[0], /'inner_fn'/);
+});
+
+test("the depth dip can traverse a preceding block item (recorded ceiling)", async () => {
+	// Pin of the documented ceiling: with no blank line, the mod's closing
+	// brace dips the depth negative, the region stays falsely open, and the
+	// walk collects the mod's doc into Next. Bounded to /// lines inside the
+	// preceding item; grammar-declared attribute node ranges are the upgrade.
+	const findings = await gateFindings(
+		"example.rs",
+		`${CEILING_PROBE}/// Outer doc.
+#[derive(Debug)]
+pub struct Next;
+`,
+	);
+	assert.equal(findings.length, 2);
+	assert.match(findings[1], /'Next'/);
+	assert.match(findings[1], /Outer doc\./);
+});
+
+test("a bracket inside an attribute string skews the depth (recorded ceiling)", () => {
+	// Pin of the string-blind ceiling: #[doc = "a]b"] nets −1, the region
+	// stays falsely open, and the walk collects the previous item's doc.
+	const content = `//! Summary: String-blind probe.
+
+/// Doc for prev.
+fn prev() {
+    let x = 1;
+}
+#[doc = "a]b"]
+pub struct Next;
+`;
+	const doc = decodeUnitDoc(
+		content,
+		content.indexOf("pub struct"),
+		rustProfile,
+	);
+	assert.equal(doc.summary, "Doc for prev.");
+});

@@ -57,7 +57,7 @@ function collectLineHeader(content, profile, fromOffset) {
 	let offset = fromOffset;
 	let line = content.slice(0, fromOffset).split("\n").length;
 	let sawBlank = false;
-	let startLine = line;
+	let startLine;
 	const remaining = content.slice(fromOffset);
 	const rawLines = remaining.split("\n");
 	for (let index = 0; index < rawLines.length; index += 1) {
@@ -274,7 +274,7 @@ function spellingsOf(declared) {
  * `([{` each open at +1 and `)]}` each close at −1, so the lines of a
  * multi-line attribute sum to zero once the attribute closes.
  *
- * @param {string} text - Line to measure, already trimStart-ed.
+ * @param {string} text (in) - Line to measure, already trimStart-ed.
  * @returns {number} Net bracket depth of the line.
  */
 function netBracketDepth(text) {
@@ -292,13 +292,15 @@ function netBracketDepth(text) {
  *
  * A profile that declares doc-binding attribute prefixes lets the walk skip
  * `#[...]` attribute chains between the document and the unit: the token
- * check runs first so document lines are never eaten, and the running net
- * bracket depth keeps a multi-line attribute skipped whole.
+ * check runs first so document lines are never eaten, a blank line between
+ * document and attribute is tolerated while no document line has been
+ * collected, and the running net bracket depth keeps a multi-line attribute
+ * skipped whole.
  *
  * @param {string} content - Complete candidate content.
  * @param {number} unitOffset - Character offset of the unit declaration.
  * @param {string} token - Line token introducing each documentation line.
- * @param {string[]} [attributePrefixes] - Declared prefixes opening an attribute line.
+ * @param {string[]} [attributePrefixes] (in) - Declared prefixes opening an attribute line.
  * @returns {string[] | null} Documentation lines without their token, or null when absent.
  */
 function collectPrecedingLines(content, unitOffset, token, attributePrefixes) {
@@ -317,6 +319,14 @@ function collectPrecedingLines(content, unitOffset, token, attributePrefixes) {
 			before.pop();
 			continue;
 		}
+		// A blank line between the document and the attribute chain still
+		// binds: rustdoc attaches across blank lines, so the walk tolerates
+		// blanks while no document line has been collected yet. A blank
+		// above an already-collected doc ends the block, as it always did.
+		if (attributeWalk && docLines.length === 0 && trimmed === "") {
+			before.pop();
+			continue;
+		}
 		const net = netBracketDepth(trimmed);
 		const opensAttribute = prefixes.some((prefix) =>
 			trimmed.startsWith(prefix),
@@ -328,8 +338,12 @@ function collectPrecedingLines(content, unitOffset, token, attributePrefixes) {
 		// to zero at the opener. A pack declaring no prefixes walks exactly
 		// the token lines it always walked.
 		//
-		// ponytail: bracket counting is string-blind — a bracket inside an
-		// attribute string can skew the depth by a line. Upgrade path:
+		// ponytail: the depth is string-blind and a dip can traverse a
+		// preceding block item — a previous item's closing brace directly
+		// above the doc, or a bracket inside an attribute string, leaves the
+		// region falsely open and the walk keeps going. Bounded: only ///
+		// lines inside that item can leak, because a declaration line with
+		// an open brace nets +1 and breaks the walk. Upgrade path:
 		// grammar-declared attribute node ranges.
 		const insideAttribute =
 			attributeWalk &&

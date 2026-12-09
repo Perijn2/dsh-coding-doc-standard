@@ -69,6 +69,14 @@ pub struct TransientNetworkError;
 /// Obtained from `call_with_retry` and nothing else — building one by hand
 /// misrepresents a run that never happened. It holds no connection or
 /// timer, so it is safe to keep, share between threads, and read later.
+///
+/// # Examples
+///
+/// ```text
+/// let report = call_with_retry(fetch_status, Budget::Fast);
+/// println!("{} {} {:?} {:?}", report.attempts, report.ok, report.last_error, report.summary);
+/// // 3 false Some(TransientNetworkError) None  <- every attempt failed; the last failure stays in the report
+/// ```
 #[derive(Debug)]
 pub struct RetryReport {
     /// True when any attempt succeeded.

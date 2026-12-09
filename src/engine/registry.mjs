@@ -84,9 +84,9 @@ function readJsonOrNull(path) {
  * non-empty strings, and anything else names its profile at load instead of
  * being silently ignored.
  *
- * @param {unknown} declared - The declared list value.
- * @param {string} path - Profile file path for error messages.
- * @param {string} label - Human name of the declaration for the message.
+ * @param {unknown} declared (in) - The declared list value.
+ * @param {string} path (in) - Profile file path for error messages.
+ * @param {string} label (in) - Human name of the declaration for the message.
  * @returns {string | null} Validation error, or null when the list is valid or absent.
  */
 function validateStringList(declared, path, label) {
