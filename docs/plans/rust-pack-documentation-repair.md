@@ -624,6 +624,25 @@ complete skeleton, the gate and rustdoc no longer disagree at any probed
 binding position, and the recorded heuristic ceiling is the only remaining
 known divergence: documented, bounded, and pinned.
 
+## Pack version rule (2026-12-09, post-review)
+
+The user's instruction after the repair: the rust pack was already registered
+before the patch, and the repair never bumped its stamp — "otherwise I cannot
+see it." The settings panel renders `packVersion` from the manifest
+(`src/client/index.js:854-859`), and all 18 packs still read 1.0.0.
+
+- **Bumped**: `languages/rust/pack.json` `packVersion` 1.0.0 → 1.1.0 (the
+  repair's declarations, units query, skill, and golden are additive),
+  committed on the branch and re-synced to the user root.
+- **Rule**: a change to a pack bumps its `packVersion`. Recorded in the main
+  skill's Language packs section (ships with the plugin, loaded every
+  session; mirrored to `~/.dsh/skills/coding-doc-standard/SKILL.md`) and
+  here.
+- **Stale zips**: `.temp/pack-zips/*.zip` predate the repair; rebuild with
+  `node scripts/dev/pack-zips.mjs` before a settings-panel zip import.
+- The other packs' wave changes (descriptions, profiles) remain the user's
+  wave to stamp.
+
 ## Report format (implementer → lead)
 
 1. Slice id and files changed.

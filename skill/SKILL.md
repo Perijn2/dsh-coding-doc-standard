@@ -492,3 +492,8 @@ doubt about the shape of anything, copy from the golden file; it is the
 reference, the way ImGui ships its demo instead of duplicating docs. Packs
 carry native documentation syntax and self-contained declaration naming guidance;
 the shared documentation rules live here.
+
+A change to a pack — its declarations, units query, skill, or golden — bumps
+the pack's `packVersion` in its `pack.json`: the settings panel shows the
+stamp, and without a bump a re-synced pack is indistinguishable from a stale
+one.
