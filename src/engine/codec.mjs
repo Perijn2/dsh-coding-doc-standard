@@ -395,18 +395,45 @@ function collectPrecedingBlock(content, unitOffset, binding) {
 }
 
 /**
- * Collects a docstring literal opened as the first statement below a unit offset.
+ * Collects a docstring literal opened as the first statement below a unit's declaration.
  *
- * @param {string} content - Complete candidate content.
- * @param {number} unitOffset - Character offset of the unit declaration.
- * @returns {string[] | null} Dedented docstring lines, or null when the body opens with no docstring.
+ * The declaration's own lines are consumed first: from the unit offset the
+ * walk consumes lines while the running net bracket depth stays above zero,
+ * so a signature wrapped across lines no longer puts a parameter in the
+ * docstring opener's place. The blank skip, opener regex, and dedent then
+ * run exactly as they always did on the lines after the declaration closes.
+ *
+ * @param {string} content (in) - Complete candidate content.
+ * @param {number} unitOffset (in) - Character offset of the unit declaration.
+ * @returns {string[] | null} Dedented docstring lines, or null when no
+ * docstring opens after the declaration closes or the declaration never closes.
  */
 function collectChildDocstring(content, unitOffset) {
 	const rest = content.slice(unitOffset);
-	const lineEnd = rest.indexOf("\n");
-	if (lineEnd === -1) return null;
-	const lines = rest.slice(lineEnd + 1).split("\n");
+	const lines = rest.split("\n");
+	// The declaration walk: while the running net bracket depth stays above
+	// zero, the current line belongs to an unclosed signature, so a wrapped
+	// signature keeps the docstring search below its closing line. A
+	// single-line `def f():` nets zero and the search starts exactly where
+	// it always did.
+	//
+	// ponytail: the depth is string-blind, the same bounded heuristic class
+	// as the attribute walk above — an unbalanced bracket inside a string in
+	// the signature miscounts: a stray opener leaves the declaration open and
+	// the walk runs to end-of-lines, a stray closer ends it early. Bounded:
+	// only the declaration's own lines are misread, because the docstring
+	// search starts after the walk. Upgrade path: grammar-declared
+	// declaration node ranges.
 	let index = 0;
+	let depth = 0;
+	while (index < lines.length) {
+		depth += netBracketDepth(lines[index].trimStart());
+		index += 1;
+		if (depth <= 0) break;
+	}
+	// A declaration that never closes (unterminated bracket, truncated
+	// candidate) walked to end-of-lines and gets the unreadable-docstring verdict.
+	if (index >= lines.length) return null;
 	while (index < lines.length && lines[index].trim() === "") index += 1;
 	if (index >= lines.length) return null;
 	const opener = /^([rbufRBUF]{0,2})("""|''')(.*)$/u.exec(lines[index].trim());

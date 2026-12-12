@@ -267,6 +267,75 @@ test("python units enforce docstrings while underscore names stay private", asyn
 	assert.deepEqual(documented, []);
 });
 
+test("a wrapped python signature no longer hides its docstring", async () => {
+	// REQ-059/REQ-060/REQ-061 (eval finding F-2): collectChildDocstring
+	// walks the declaration's own lines by net bracket depth before it
+	// looks for the docstring opener. Four shapes: the documented single
+	// line (which worked before the fix too), the documented wrapped
+	// signature, the documented wrapped signature with a return annotation,
+	// and the genuine denial — a wrapped signature with no docstring at all.
+	const path = "pkg/widgets.py";
+	const coverage = packCoverageFor(path);
+	const header = '"""Author: Ada Lovelace\nSummary: Counts widgets.\n"""\n';
+	const singleLine = await validateWithPacks(
+		{
+			path,
+			content: `${header}\n\ndef load_tests(loader, tests, ignore):\n    """Summary: Loads the tests."""\n    return tests\n`,
+		},
+		coverage,
+	);
+	assert.deepEqual(singleLine, [], `single line: ${singleLine.join("\n")}`);
+	const wrapped = await validateWithPacks(
+		{
+			path,
+			content: `${header}\n\ndef load_tests(\n    loader,\n    tests,\n    ignore,\n):\n    """Summary: Loads the tests."""\n    return tests\n`,
+		},
+		coverage,
+	);
+	assert.deepEqual(wrapped, [], `wrapped: ${wrapped.join("\n")}`);
+	const wrappedReturn = await validateWithPacks(
+		{
+			path,
+			content: `${header}\n\ndef load_tests(\n    loader,\n    tests,\n    ignore,\n) -> Result:\n    """Summary: Loads the tests."""\n    return tests\n`,
+		},
+		coverage,
+	);
+	assert.deepEqual(
+		wrappedReturn,
+		[],
+		`wrapped with return annotation: ${wrappedReturn.join("\n")}`,
+	);
+	const undocumented = await validateWithPacks(
+		{
+			path,
+			content: `${header}\n\ndef load_tests(\n    loader,\n    tests,\n    ignore,\n):\n    return tests\n`,
+		},
+		coverage,
+	);
+	assert.equal(
+		undocumented.length,
+		1,
+		`undocumented: ${undocumented.join("\n")}`,
+	);
+	assert.match(
+		undocumented[0],
+		/Missing unit documentation for 'load_tests'/u,
+		"a wrapped signature without a docstring is still denied",
+	);
+});
+
+test("a never-closing declaration reports the unit undocumented", () => {
+	// REQ-062: the declaration walk ends at end-of-lines, so a declaration
+	// that never closes gets the unreadable-docstring verdict instead of the
+	// scan walking past the content. The discovery tree never sees an
+	// unclosed unit, so the verdict is pinned at the decode contract.
+	const content = "def load_tests(\n    loader,\n";
+	const offset = content.indexOf("load_tests");
+	const profile = packCoverageFor("pkg/widgets.py").profile;
+	const doc = decodeUnitDoc(content, offset, profile);
+	assert.equal(doc, null);
+});
+
 test("compose services each need a summary comment", async () => {
 	const path = "deploy/compose.yaml";
 	const coverage = packCoverageFor(path);
