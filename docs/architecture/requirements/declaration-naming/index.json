@@ -1,0 +1,52 @@
+{
+  "schema": "https://dsh.dev/rs/schema/requirement-record.json",
+  "slug": "declaration-naming",
+  "generated_by": "dsh-repo-standard P2",
+  "requirement_count": 4,
+  "requirements": [
+    {
+      "id": "REQ-063",
+      "slug": "declaration-naming",
+      "priority": "MUST",
+      "ears_pattern": "optional_feature",
+      "text": "Where a naming rule declares an exemption sentence, the System shall render it verbatim between the style sentence and the guide source of every finding the rule produces.",
+      "implements_adrs": [
+        "ADR-0016"
+      ],
+      "status": "draft"
+    },
+    {
+      "id": "REQ-064",
+      "slug": "declaration-naming",
+      "priority": "MUST",
+      "ears_pattern": "ubiquitous",
+      "text": "The System shall render the findings of a naming rule that declares no exemption sentence exactly as the style sentence plus the guide source, with nothing added.",
+      "implements_adrs": [
+        "ADR-0016"
+      ],
+      "status": "draft"
+    },
+    {
+      "id": "REQ-065",
+      "slug": "declaration-naming",
+      "priority": "MUST",
+      "ears_pattern": "unwanted_behaviour",
+      "text": "If a naming rule declares an exemption of a type other than string, then the System shall reject the naming declaration as an invalid rule.",
+      "implements_adrs": [
+        "ADR-0016"
+      ],
+      "status": "draft"
+    },
+    {
+      "id": "REQ-066",
+      "slug": "declaration-naming",
+      "priority": "MUST",
+      "ears_pattern": "ubiquitous",
+      "text": "The System shall declare, for the shipped Python and Rust profiles, the exemption sentence their own exclusion declarations honor.",
+      "implements_adrs": [
+        "ADR-0016"
+      ],
+      "status": "draft"
+    }
+  ]
+}

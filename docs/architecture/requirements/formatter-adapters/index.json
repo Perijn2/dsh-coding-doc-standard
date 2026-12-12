@@ -2,7 +2,7 @@
   "schema": "https://dsh.dev/rs/schema/requirement-record.json",
   "slug": "formatter-adapters",
   "generated_by": "dsh-repo-standard P2",
-  "requirement_count": 4,
+  "requirement_count": 10,
   "requirements": [
     {
       "id": "REQ-028",
@@ -38,6 +38,72 @@
       "ears_pattern": "ubiquitous",
       "text": "The System shall ship no default formatter and provision no tool that no installed pack declares.",
       "implements_adrs": [],
+      "status": "draft"
+    },
+    {
+      "id": "REQ-067",
+      "slug": "formatter-adapters",
+      "priority": "MUST",
+      "ears_pattern": "ubiquitous",
+      "text": "The System shall format a pending shell write through the shfmt release the shell pack declares, with the Google shell style flag set and a filename hint for standard input.",
+      "implements_adrs": [
+        "ADR-0017"
+      ],
+      "status": "draft"
+    },
+    {
+      "id": "REQ-068",
+      "slug": "formatter-adapters",
+      "priority": "MUST",
+      "ears_pattern": "ubiquitous",
+      "text": "The System shall provision shfmt from the release assets its manifest pins for the host platform, with SHA-256 verification, into the managed bin layout the dependency declaration resolves.",
+      "implements_adrs": [
+        "ADR-0017"
+      ],
+      "status": "draft"
+    },
+    {
+      "id": "REQ-069",
+      "slug": "formatter-adapters",
+      "priority": "MUST",
+      "ears_pattern": "optional_feature",
+      "text": "Where the formatShell toggle is on, the System shall deny a pending shell write whose content differs from the formatter's output and point the denial at write_formatted.",
+      "implements_adrs": [
+        "ADR-0017"
+      ],
+      "status": "draft"
+    },
+    {
+      "id": "REQ-070",
+      "slug": "formatter-adapters",
+      "priority": "MUST",
+      "ears_pattern": "optional_feature",
+      "text": "Where the formatShell toggle is off, the System shall write the shell candidate documentation-checked and unformatted, reporting the formatter as none.",
+      "implements_adrs": [
+        "ADR-0017"
+      ],
+      "status": "draft"
+    },
+    {
+      "id": "REQ-071",
+      "slug": "formatter-adapters",
+      "priority": "MUST",
+      "ears_pattern": "event_driven",
+      "text": "When detailed verification receives a shell path, the System shall run the managed shfmt in diff mode under the pinned flag set.",
+      "implements_adrs": [
+        "ADR-0017"
+      ],
+      "status": "draft"
+    },
+    {
+      "id": "REQ-072",
+      "slug": "formatter-adapters",
+      "priority": "MUST",
+      "ears_pattern": "unwanted_behaviour",
+      "text": "If the pinned shfmt binary is unavailable for the host platform, then the System shall degrade the shell formatting check per blockOnMissingFormatter.",
+      "implements_adrs": [
+        "ADR-0017"
+      ],
       "status": "draft"
     }
   ]
