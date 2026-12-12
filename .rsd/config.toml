@@ -1,0 +1,10 @@
+[engine]
+but_min = "0.23.0"
+but_max = "0.24.0"
+target = "main"
+
+[types]
+allowed = ["build", "chore", "ci", "docs", "feat", "fix", "perf", "refactor", "revert", "style", "test"]
+
+[changelog]
+required_for = ["feat", "fix"]
