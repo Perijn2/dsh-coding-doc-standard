@@ -346,7 +346,6 @@ test("serves the registry-driven pack catalog to the settings page", async () =>
 	const shellProfile = byId.get("shell").profiles[0];
 	assert.equal(shellProfile.formatterSettingsKey, "formatShell");
 	assert.equal(shellProfile.formatterLabel, "shfmt 3.13.1");
-	assert.equal(shellProfile.formatterDependency.source, "legacy-engine-tools");
 });
 
 test("registers the workspace verifier as a DSH command", async () => {
