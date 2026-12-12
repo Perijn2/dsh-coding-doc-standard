@@ -145,6 +145,60 @@ for (const [language, content] of Object.entries(exceptions)) {
 	});
 }
 
+test("a declared exemption renders into the shipped profiles' findings", async () => {
+	// REQ-066 (eval finding F-3): the Python function rule declares its
+	// @override escape hatch and the two Rust impl_item rules declare
+	// theirs, so a denial names the exemption the rule's own exclusions
+	// honor.
+	const registry = getRegistry();
+	const python = registry.packs.get("python").profiles.get("modern");
+	const pythonFunctionRule = python.naming.rules.find(
+		(rule) => rule.label === "function",
+	);
+	const setUpFindings = await checkNaming(
+		"class WindowTests(unittest.TestCase):\n    def setUp(self):\n        pass\n",
+		python,
+	);
+	assert.equal(setUpFindings.length, 1, JSON.stringify(setUpFindings));
+	assert.match(
+		setUpFindings[0].message,
+		/^function 'setUp' must use snake_case\./u,
+	);
+	assert.ok(
+		setUpFindings[0].message.includes(pythonFunctionRule.exemption),
+		"the denial carries the rule's own exemption sentence verbatim",
+	);
+	assert.match(setUpFindings[0].message, /@override/u);
+	const rust = registry.packs.get("rust").profiles.get("modern");
+	const rustFunctionRule = rust.naming.rules.find(
+		(rule) => rule.label === "function",
+	);
+	const rustConstantRule = rust.naming.rules.find(
+		(rule) => rule.label === "constant or static",
+	);
+	const rustFindings = await checkNaming(
+		"fn BadFree() {}\nconst bad_value: u8 = 1;\n",
+		rust,
+	);
+	assert.equal(rustFindings.length, 2, JSON.stringify(rustFindings));
+	assert.ok(
+		rustFindings.some(
+			({ message }) =>
+				message.includes("'BadFree'") &&
+				message.includes(rustFunctionRule.exemption),
+		),
+		"the rust function finding carries its exemption sentence",
+	);
+	assert.ok(
+		rustFindings.some(
+			({ message }) =>
+				message.includes("'bad_value'") &&
+				message.includes(rustConstantRule.exemption),
+		),
+		"the rust constant finding carries its exemption sentence",
+	);
+});
+
 test("every language skill embeds its naming policy and selected guide", () => {
 	for (const pack of getRegistry().packs.values()) {
 		const skill = readFileSync(

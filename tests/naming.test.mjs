@@ -101,6 +101,37 @@ test("supports raw-name exclusions, ancestor exemptions and @exclude", async () 
 	);
 });
 
+test("a declared exemption sentence renders verbatim into the finding", async () => {
+	// REQ-063/REQ-064 (eval finding F-3): the rule declares one complete
+	// sentence describing the exemption its own exclusions honor, and the
+	// engine renders it verbatim between the style sentence and the guide
+	// source; a rule without the field renders exactly as before.
+	const hinted = profile("snake_case", {
+		label: "Function",
+		exemption:
+			"Exempt methods that override a base-class implementation by marking them with an explicit @override decorator (Python 3.12+) or @typing.override.",
+	});
+	assert.deepEqual(await checkNaming("function BadName() {}", hinted), [
+		{
+			line: 1,
+			message:
+				"Function 'BadName' must use snake_case. Exempt methods that override a base-class implementation by marking them with an explicit @override decorator (Python 3.12+) or @typing.override. See test conventions.",
+		},
+	]);
+	// The same content under a rule declaring no exemption renders exactly
+	// as it always did.
+	assert.deepEqual(
+		await checkNaming("function BadName() {}", profile("snake_case")),
+		[
+			{
+				line: 1,
+				message:
+					"Identifier 'BadName' must use snake_case. See test conventions.",
+			},
+		],
+	);
+});
+
 test("ignores string captures", async () => {
 	assert.deepEqual(
 		await checkNaming(
@@ -173,6 +204,8 @@ test("fails closed on bad grammar, rule, regexp or query and recovers", async ()
 		profile("snake_case", { excludeNamePattern: "[" }),
 		profile("snake_case", { query: "(missing_node) @name" }),
 		profile("snake_case", { query: "(identifier) @other" }),
+		// REQ-065: a non-string exemption rejects the declaration.
+		profile("snake_case", { exemption: 42 }),
 	];
 	for (const candidate of invalid)
 		await assert.rejects(

@@ -63,13 +63,15 @@
 				"query": "[(function_item name: (_) @name) (function_signature_item name: (_) @name)]",
 				"style": "snake_case",
 				"label": "function",
-				"skipAncestors": ["impl_item"]
+				"skipAncestors": ["impl_item"],
+				"exemption": "Exempt functions declared inside a trait implementation block; they follow the trait's naming."
 			},
 			{
 				"query": "[(const_item name: (_) @name) (static_item name: (_) @name)]",
 				"style": "SCREAMING_SNAKE_CASE",
 				"label": "constant or static",
-				"skipAncestors": ["impl_item"]
+				"skipAncestors": ["impl_item"],
+				"exemption": "Exempt constants declared inside a trait implementation block; they follow the trait's convention."
 			},
 			{
 				"query": "(impl_item !trait body: (declaration_list (function_item name: (_) @name)))",

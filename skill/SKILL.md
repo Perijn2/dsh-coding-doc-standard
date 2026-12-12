@@ -472,7 +472,10 @@ rules. Read the language skill's embedded Declaration naming section for its
 required casing, examples, selected guide and exact check/block scope. The same
 guide is linked in the profile's `naming.source`; the write gate
 checks captured declaration names and blocks violations with the expected casing
-and guide URL. Formatting never renames symbols or their references.
+and guide URL. A rule may declare one complete `exemption` sentence describing
+the exemption its own exclusions honor; the gate renders it verbatim into the
+finding, so a denial names its own escape hatch. Formatting never renames
+symbols or their references.
 
 Only the declaration kinds explicitly listed by the profile are checked. Do not
 infer constant naming from an ordinary variable, or impose another language's

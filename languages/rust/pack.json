@@ -1,7 +1,8 @@
 {
 	"id": "rust",
 	"label": "Rust",
-	"packVersion": "1.1.0",
+	"description": "Governs rustdoc comments for Rust .rs sources: file headers, documented public units, and API guidelines naming; formats with the project's rustfmt.",
+	"packVersion": "1.2.0",
 	"language": {
 		"name": "Rust",
 		"defaultProfile": "modern"

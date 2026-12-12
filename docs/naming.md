@@ -60,7 +60,8 @@ tools. No conversion mode, new dependency or separate naming setting is added.
     "rules": [{
       "query": "(struct_item name: (_) @name)",
       "style": "UpperCamelCase",
-      "label": "struct"
+      "label": "struct",
+      "exemption": "Exempt structs declared inside a trait implementation block; they follow the trait's naming."
     }]
   }
 }
@@ -69,12 +70,22 @@ tools. No conversion mode, new dependency or separate naming setting is added.
 `query` selects declarations with `@name`; an `@exclude` capture exempts that
 match. Optional `excludeQuery` selects exempt `@name` nodes for that rule,
 `excludeNamePattern` matches raw names with a Unicode JavaScript regexp, and
-`skipAncestors` lists exempt syntax-node types. Queries and regexps are trusted
-pack configuration, not source-provided commands. The styles supported are
-`snake_case`, `UpperCamelCase`, `lowerCamelCase`, `SCREAMING_SNAKE_CASE`,
-`MixedCaps` and `lowercase`. Missing naming configuration leaves the profile
-unchanged; invalid naming configuration or an unavailable grammar returns a
-blocking pack finding rather than reporting a successful check.
+`skipAncestors` lists exempt syntax-node types. Optional `exemption` is one
+complete sentence — including its trailing period — describing the exemption
+the rule's own `excludeQuery`, `excludeNamePattern` or `skipAncestors`
+actually honors. The engine renders it verbatim into every finding the rule
+produces, between the style sentence and the guide source: a rule without an
+`exemption` renders exactly as before. The sentence is pack-declared, not
+engine-derived; the pack owns it under the same facts rule as any documented
+fact, and a hint without its trailing period renders without one. Rules whose
+exclusions are engine-side silent passes (backtick-escaped Swift/Kotlin/Scala
+names, Ruby `!`/`?`, leading/trailing underscores) are not denials and carry no
+hint. Queries and regexps are trusted pack configuration, not source-provided
+commands. The styles supported are `snake_case`, `UpperCamelCase`,
+`lowerCamelCase`, `SCREAMING_SNAKE_CASE`, `MixedCaps` and `lowercase`. Missing
+naming configuration leaves the profile unchanged; invalid naming configuration
+or an unavailable grammar returns a blocking pack finding rather than reporting
+a successful check.
 
 ## No universal official casing policy
 

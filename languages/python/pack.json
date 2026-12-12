@@ -1,7 +1,8 @@
 {
 	"id": "python",
 	"label": "Python",
-	"packVersion": "1.0.0",
+	"description": "Governs PEP 257 docstrings for Python 3.8 and later .py and .pyi sources, enforces PEP 8 naming, and formats with Ruff 0.16.6.",
+	"packVersion": "1.1.0",
 	"language": {
 		"name": "Python",
 		"defaultProfile": "modern"
