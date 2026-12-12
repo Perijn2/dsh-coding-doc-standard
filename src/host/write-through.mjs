@@ -65,14 +65,15 @@ const FORMATTER_BY_LANGUAGE = {
 	javascript: "biome",
 	"docker-compose": "prettier",
 	rust: "rustfmt",
+	shell: "shfmt",
 };
 
 /**
  * Declared language keys that have no managed selector and instead route
- * through the pack-declared formatter (captured stdout), for example the
- * Rust pack's project-toolchain rustfmt.
+ * through the pack-declared formatter (captured stdout): the Rust pack's
+ * project-toolchain rustfmt and the shell pack's managed shfmt.
  */
-const PACK_ROUTED_LANGUAGES = ["rust"];
+const PACK_ROUTED_LANGUAGES = ["rust", "shell"];
 
 /**
  * Extensions that are TypeScript by extension alone.
@@ -94,6 +95,7 @@ const ALL_FORMATTERS_ON = {
 	formatTypescriptJavascript: true,
 	formatRust: true,
 	formatDockerCompose: true,
+	formatShell: true,
 };
 
 /**
@@ -153,6 +155,7 @@ function keyForProfile(profile, extension) {
 	if (profile === "python") return "python";
 	if (profile === "dockerCompose") return "docker-compose";
 	if (profile === "rust") return "rust";
+	if (profile === "shell") return "shell";
 	if (profile !== "typescriptJavascript") return null;
 	if (TYPESCRIPT_EXTENSIONS.has(extension)) return "typescript";
 	if (JAVASCRIPT_EXTENSIONS.has(extension)) return "javascript";
@@ -169,7 +172,8 @@ function keyForProfile(profile, extension) {
  * @param {string} filePath - Path under discussion.
  * @param {typeof import("../hook/run.mjs")} run - Validator module namespace.
  * @param {Record<string, unknown>} [policy] - Policy supplying compose patterns.
- * @returns {string | null} Language key, "rust", or null for an unknown path.
+ * @returns {string | null} Language key, a pack-routed key such as "rust" or
+ * "shell", or null for an unknown path.
  */
 export function languageOfExtension(filePath, run, policy = {}) {
 	return keyForProfile(

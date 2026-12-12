@@ -22,6 +22,8 @@ import { fileURLToPath } from "node:url";
 import {
 	resolveDoxygenAsset,
 	resolveDoxygenBinary,
+	resolveNativeAsset,
+	resolveNativeBinary,
 	supportedDoxygenPlatforms,
 } from "../src/policy/platform.mjs";
 
@@ -103,21 +105,69 @@ test("resolves the managed Doxygen binary per host and fails closed otherwise", 
 	);
 });
 
+// REQ-068: the manifest pins every platform asset of the shfmt release with
+// its digest, URL, and managed executable; the bare binary carries no archive path.
+test("pins a checksum-verified shfmt asset for every supported platform", () => {
+	assert.deepEqual(supportedDoxygenPlatforms(tools.shfmt), [
+		"darwin-arm64",
+		"darwin-x64",
+		"linux-x64",
+		"win32-x64",
+	]);
+	for (const [key, asset] of Object.entries(tools.shfmt.assets)) {
+		assert.match(asset.sha256, /^[a-f0-9]{64}$/, `${key}: sha256`);
+		assert.match(
+			asset.url,
+			/^https:\/\/github\.com\/mvdan\/sh\/releases\/download\/v3\.13\.1\/[\w.+~-]+$/,
+			`${key}: url`,
+		);
+		assert.equal(
+			asset.executable,
+			key.startsWith("win32") ? "bin/shfmt.exe" : "bin/shfmt",
+			`${key}: executable`,
+		);
+		assert.equal(asset.archivePath, undefined, `${key}: bare binary`);
+	}
+});
+
+test("resolves the managed shfmt binary per host and fails closed otherwise", () => {
+	const dataRoot = join("/", "dsh", "tools");
+	assert.equal(
+		resolveNativeBinary(dataRoot, "shfmt", tools.shfmt, "linux", "x64"),
+		join(dataRoot, "shfmt-3.13.1", "bin", "shfmt"),
+	);
+	assert.equal(
+		resolveNativeBinary(dataRoot, "shfmt", tools.shfmt, "win32", "x64"),
+		join(dataRoot, "shfmt-3.13.1", "bin", "shfmt.exe"),
+	);
+	assert.equal(
+		resolveNativeAsset(tools.shfmt, "freebsd", "x64"),
+		null,
+		"unsupported hosts must resolve to no asset",
+	);
+	assert.equal(
+		resolveNativeBinary(dataRoot, "shfmt", tools.shfmt, "linux", "arm64"),
+		null,
+		"the pinned matrix covers four platform keys, not linux arm64",
+	);
+});
+
 test("enables every documentation profile but only provisionable fast formatters", () => {
 	assert.equal(policy.formatOnWrite, true);
 	assert.equal(policy.formatPython, true);
 	assert.equal(policy.formatTypescriptJavascript, true);
 	assert.equal(policy.formatRust, false);
 	assert.equal(policy.formatDockerCompose, true);
+	assert.equal(policy.formatShell, true);
 	assert.equal(policy.blockOnMissingFormatter, true);
 	assert.equal(policy.formatters.rust, undefined);
 	assert.equal(policy.formatters.cCpp, undefined);
+	assert.equal(policy.formatters.shell, undefined);
 	for (const language of [
 		"go",
 		"csharp",
 		"java",
 		"kotlin",
-		"shell",
 		"php",
 		"ruby",
 		"swift",

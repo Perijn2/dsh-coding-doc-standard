@@ -1,7 +1,8 @@
 {
 	"id": "shell",
 	"label": "Shell",
-	"packVersion": "1.0.0",
+	"description": "Governs comment documentation for shell scripts (.sh, .bash): file headers and documented public units, and formats with managed shfmt 3.13.1.",
+	"packVersion": "1.1.0",
 	"language": {
 		"name": "Shell",
 		"defaultProfile": "modern"

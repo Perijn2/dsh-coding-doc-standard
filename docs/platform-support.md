@@ -76,3 +76,30 @@ Add the official release asset URL, its SHA-256 digest, the in-archive executabl
 path, and the managed executable name under
 `doxygen.assets["<platform>-<arch>"]` in `src/policy/tools.json`. No code change
 is needed when `extractArchive` already handles the archive format.
+
+## Native shfmt
+
+The shell pack's formatter declares managed native shfmt `3.13.1`, resolved per
+host through the same generic resolvers the Doxygen entry delegates to
+(`resolveNativeAsset` / `resolveNativeBinary` in `src/policy/platform.mjs`).
+shfmt publishes bare binaries rather than archives, so each entry pins the
+official release binary and its GitHub-published SHA-256 digest, and provisioning
+copies the verified binary into the managed `bin/` layout the shell pack's
+dependency declaration resolves, without an extraction step:
+
+| Host | Official binary | Managed executable |
+| --- | --- | --- |
+| Windows x64 | `shfmt_v3.13.1_windows_amd64.exe` | `bin/shfmt.exe` |
+| Linux x64 | `shfmt_v3.13.1_linux_amd64` | `bin/shfmt` |
+| macOS Apple silicon | `shfmt_v3.13.1_darwin_arm64` | `bin/shfmt` |
+| macOS Intel | `shfmt_v3.13.1_darwin_amd64` | `bin/shfmt` |
+
+`npm run provision-tools` selects the asset for `process.platform` /
+`process.arch`, downloads it into a staging file while verifying the digest,
+copies it to `~/.dsh/plugins/coding-doc-standard/tools/shfmt-3.13.1/bin/`, marks
+it executable on Unix hosts, and confirms `shfmt --version` reports the pinned
+version. The four platform keys are the plugin-wide matrix Doxygen already
+declares — the matrix is a plugin decision, not a per-tool one; upstream
+publishes further assets (Linux arm/arm64/386, Windows 386) that the pin does
+not cover. A host with no pinned asset warns at provisioning and still completes
+the other tools, and `verify` fails closed with the supported host list.

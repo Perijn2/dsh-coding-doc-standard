@@ -1,8 +1,26 @@
 {
 	"id": "modern",
-	"languageVersions": ">=0",
+	"languageVersions": "*",
+	"styleGuide": {
+		"label": "Shell script comment convention"
+	},
 	"policyLanguage": "shell",
 	"extensions": [".sh", ".bash"],
+	"formatter": {
+		"adapter": "stdin-binary",
+		"checkMode": "stdout-diff",
+		"label": "shfmt 3.13.1",
+		"settingsKey": "formatShell",
+		"dependency": {
+			"source": "legacy-engine-tools",
+			"name": "shfmt",
+			"version": "3.13.1",
+			"bin": "shfmt"
+		},
+		"args": ["--filename", "{path}", "-i", "2", "-ci", "-bn"],
+		"cleanExit": [0],
+		"diagnostics": "stderr"
+	},
 	"preamble": {
 		"shebang": true
 	},

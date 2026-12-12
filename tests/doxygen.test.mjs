@@ -1,7 +1,8 @@
 /**
  * @module doxygen-tests
  * @author Perijn Huijser
- * Verifies pinned Doxygen project-level documentation validation.
+ * Verifies pinned Doxygen project-level documentation validation and the
+ * managed shfmt path of the detailed verifier.
  *
  * @remarks
  * Usage:
@@ -23,7 +24,10 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { resolveDoxygenBinary } from "../src/policy/platform.mjs";
+import {
+	resolveDoxygenBinary,
+	resolveNativeBinary,
+} from "../src/policy/platform.mjs";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const fixture = join(root, "tests", "fixtures", "cpp-doxygen");
@@ -38,6 +42,7 @@ const toolsRoot = join(
 	"tools",
 );
 const doxygen = resolveDoxygenBinary(toolsRoot, tools.doxygen);
+const shfmt = resolveNativeBinary(toolsRoot, "shfmt", tools.shfmt);
 
 /**
  * Runs the repository verify command with the given arguments.
@@ -98,4 +103,13 @@ EXTRACT_ALL = YES
 	} finally {
 		await rm(directory, { recursive: true, force: true });
 	}
+});
+
+test("verifies the shell golden through the managed shfmt binary", {
+	skip: !shfmt || !existsSync(shfmt),
+}, () => {
+	// REQ-071: the detailed verifier runs the managed shfmt in diff mode
+	// under the pinned flag set; the golden is clean under those flags.
+	const result = runVerify(["languages/shell/skill/example.sh"]);
+	assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
 });

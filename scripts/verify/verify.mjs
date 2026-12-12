@@ -28,6 +28,7 @@ import { checkNaming } from "../../src/engine/naming.mjs";
 import {
 	platformKey,
 	resolveDoxygenBinary,
+	resolveNativeBinary,
 	supportedDoxygenPlatforms,
 } from "../../src/policy/platform.mjs";
 
@@ -56,6 +57,7 @@ const toolsRoot = join(
 	"tools",
 );
 const doxygenBinary = resolveDoxygenBinary(toolsRoot, tools.doxygen);
+const shfmtBinary = resolveNativeBinary(toolsRoot, "shfmt", tools.shfmt);
 
 /**
  * Runs one external verifier and handles missing tools consistently.
@@ -181,6 +183,24 @@ if (!paths.length && doxygenIndex === -1) {
 				execute("cargo", ["clippy", "--", "-D", "warnings"], crateDir);
 				// Doctests are executable contracts: run them.
 				execute("cargo", ["test", "--doc"], crateDir);
+				break;
+			}
+			case ".sh":
+			case ".bash": {
+				if (!shfmtBinary) {
+					throw new Error(
+						`no pinned shfmt ${tools.shfmt.version} asset for ${platformKey()}; supported: ${supportedDoxygenPlatforms(tools.shfmt).join(", ")}`,
+					);
+				}
+				if (!existsSync(shfmtBinary)) {
+					throw new Error(
+						`pinned shfmt ${tools.shfmt.version} is unavailable on ${platformKey()}; run npm run provision-tools`,
+					);
+				}
+				// The pinned flag set the shell pack's formatter declares, so
+				// the detailed verifier and the write gate hold the same bytes
+				// to the same standard.
+				execute(shfmtBinary, ["-i", "2", "-ci", "-bn", "-d", path]);
 				break;
 			}
 			case ".c":

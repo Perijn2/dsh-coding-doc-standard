@@ -418,7 +418,7 @@ export async function candidateFromPayload(payload) {
  *
  * @param {string} path - Candidate filesystem path.
  * @param {Record<string, unknown>} policy - Effective policy.
- * @returns {'python' | 'typescriptJavascript' | 'rust' | 'dockerCompose' | null} Formatter profile.
+ * @returns {'python' | 'typescriptJavascript' | 'rust' | 'dockerCompose' | 'shell' | null} Formatter profile.
  */
 export function formatterProfile(path, policy) {
 	const declaration = formatterDeclarationFor(path);
@@ -430,6 +430,7 @@ export function formatterProfile(path, policy) {
 		"typescript-javascript": "typescriptJavascript",
 		"docker-compose": "dockerCompose",
 		rust: "rust",
+		shell: "shell",
 	};
 	return keyByPackId[declaration.pack.manifest.id] ?? null;
 }

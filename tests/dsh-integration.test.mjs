@@ -67,6 +67,7 @@ const FORMAT_KEYS = [
 	"formatTypescriptJavascript",
 	"formatRust",
 	"formatDockerCompose",
+	"formatShell",
 	"blockOnMissingFormatter",
 ];
 const HOOK_SUFFIXES = ["HookCommand", "HookArgs", "HookCwd", "HookTimeoutMs"];
@@ -339,6 +340,13 @@ test("serves the registry-driven pack catalog to the settings page", async () =>
 		}
 	}
 	assert.deepEqual(catalog.stale, []);
+	// REQ-067: the shell pack's formatter rides the catalog as a settings
+	// key, so the settings panel renders the formatShell toggle with no
+	// client change.
+	const shellProfile = byId.get("shell").profiles[0];
+	assert.equal(shellProfile.formatterSettingsKey, "formatShell");
+	assert.equal(shellProfile.formatterLabel, "shfmt 3.13.1");
+	assert.equal(shellProfile.formatterDependency.source, "legacy-engine-tools");
 });
 
 test("registers the workspace verifier as a DSH command", async () => {
@@ -412,6 +420,7 @@ test("registers and executes the format_code agent tool", async () => {
 		"javascript",
 		"docker-compose",
 		"rust",
+		"shell",
 	]);
 });
 

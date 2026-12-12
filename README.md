@@ -75,14 +75,16 @@ The full knob list is in [`docs/architecture.md`](docs/architecture.md).
   project-provided clang-format and clang-tidy.
 - Docker Compose: comment-header documentation, pinned Prettier 3.9.6 before
   writes, plus yamllint and `docker compose config -q` during detailed verification.
-- Go, C#, Java, Kotlin, Shell, PHP, Ruby, Swift, Dart, Haskell, Lua, and Scala:
+- Shell: comment-header documentation, managed shfmt 3.13.1 before writes, plus
+  `shfmt -d` under the pinned flags during detailed verification.
+- Go, C#, Java, Kotlin, PHP, Ruby, Swift, Dart, Haskell, Lua, and Scala:
   native source or module headers plus Tree-sitter-backed declaration documentation
   enabled by default. The gate checks named module declarations and direct type
   members regardless of visibility; optional project adapters can add semantic checks.
 
-All supported documentation profiles are enabled by default and can be disabled
-individually in the plugin settings. TypeScript and JavaScript routing includes
-`.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, and `.cjs`.
+Every imported pack enforces its documentation profiles by default and can be
+disabled individually in the plugin settings. TypeScript and JavaScript routing
+includes `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, and `.cjs`.
 
 Compose documentation uses root and service-adjacent YAML comments. It does not
 require `x-...` extension fields for prose.
@@ -151,7 +153,8 @@ client entry there, and `bundle.patch.yml` is the manifest-declared patch path.
 ## Pinned pre-write formatters
 
 Python uses Ruff `0.16.6`; TypeScript and JavaScript use `@biomejs/biome`
-`2.5.12`; and Docker Compose uses Prettier `3.9.6`. Agents call
+`2.5.12`; Docker Compose uses Prettier `3.9.6`; and Shell (`.sh`, `.bash`) uses
+managed shfmt `3.13.1`. Agents call
 `write_formatted` with the intended `file_path`, the complete UTF-8 `content`,
 and the `language` it declares: it formats the candidate, documentation-checks
 the formatted bytes, and writes them in one call, answering with a short
