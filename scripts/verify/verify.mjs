@@ -28,6 +28,7 @@ import { checkNaming } from "../../src/engine/naming.mjs";
 import {
 	platformKey,
 	resolveDoxygenBinary,
+	resolveNativeBinary,
 	supportedDoxygenPlatforms,
 } from "../../src/policy/platform.mjs";
 
@@ -56,6 +57,7 @@ const toolsRoot = join(
 	"tools",
 );
 const doxygenBinary = resolveDoxygenBinary(toolsRoot, tools.doxygen);
+const shfmtBinary = resolveNativeBinary(toolsRoot, "shfmt", tools.shfmt);
 
 /**
  * Runs one external verifier and handles missing tools consistently.
@@ -173,10 +175,34 @@ if (!paths.length && doxygenIndex === -1) {
 			case ".cjs":
 				execute("biome", ["check", path]);
 				break;
-			case ".rs":
-				execute("cargo", ["fmt", "--check"]);
-				execute("cargo", ["clippy", "--", "-D", "warnings"]);
+			case ".rs": {
+				// Cargo runs crate-wide, so it needs the crate that owns the
+				// file; the repository root is not always a crate.
+				const crateDir = dirname(resolve(path));
+				execute("cargo", ["fmt", "--check"], crateDir);
+				execute("cargo", ["clippy", "--", "-D", "warnings"], crateDir);
+				// Doctests are executable contracts: run them.
+				execute("cargo", ["test", "--doc"], crateDir);
 				break;
+			}
+			case ".sh":
+			case ".bash": {
+				if (!shfmtBinary) {
+					throw new Error(
+						`no pinned shfmt ${tools.shfmt.version} asset for ${platformKey()}; supported: ${supportedDoxygenPlatforms(tools.shfmt).join(", ")}`,
+					);
+				}
+				if (!existsSync(shfmtBinary)) {
+					throw new Error(
+						`pinned shfmt ${tools.shfmt.version} is unavailable on ${platformKey()}; run npm run provision-tools`,
+					);
+				}
+				// The pinned flag set the shell pack's formatter declares, so
+				// the detailed verifier and the write gate hold the same bytes
+				// to the same standard.
+				execute(shfmtBinary, ["-i", "2", "-ci", "-bn", "-d", path]);
+				break;
+			}
 			case ".c":
 			case ".h":
 			case ".cc":

@@ -52,10 +52,12 @@ export function skipPreamble(content, profile) {
  */
 function collectLineHeader(content, profile, fromOffset) {
 	const token = profile.codec.headerToken;
+	const skipPrefixes = profile.codec.headerSkipPrefixes;
 	const lines = [];
 	let offset = fromOffset;
 	let line = content.slice(0, fromOffset).split("\n").length;
 	let sawBlank = false;
+	let startLine;
 	const remaining = content.slice(fromOffset);
 	const rawLines = remaining.split("\n");
 	for (let index = 0; index < rawLines.length; index += 1) {
@@ -70,11 +72,23 @@ function collectLineHeader(content, profile, fromOffset) {
 			offset += raw.length + 1;
 			continue;
 		}
+		// A declared skip prefix (Rust's inner attributes) is skipped wherever
+		// it appears relative to the token lines: never header text, never the
+		// header's end.
+		if (
+			Array.isArray(skipPrefixes) &&
+			skipPrefixes.some((prefix) => raw.trimStart().startsWith(prefix))
+		) {
+			line += 1;
+			offset += raw.length + 1;
+			continue;
+		}
 		if (raw.startsWith(token)) {
 			if (sawBlank) {
 				// Blank lines before the header are tolerated; header found after them.
 				sawBlank = false;
 			}
+			if (lines.length === 0) startLine = line;
 			lines.push(raw.slice(token.length));
 			line += 1;
 			offset += raw.length + 1;
@@ -86,7 +100,7 @@ function collectLineHeader(content, profile, fromOffset) {
 		present: lines.length > 0,
 		text: lines,
 		endOffset: offset,
-		startLine: line - lines.length,
+		startLine: lines.length > 0 ? startLine : line,
 	};
 }
 
@@ -255,22 +269,87 @@ function spellingsOf(declared) {
 }
 
 /**
+ * Counts the net bracket depth one line contributes.
+ *
+ * `([{` each open at +1 and `)]}` each close at −1, so the lines of a
+ * multi-line attribute sum to zero once the attribute closes.
+ *
+ * @param {string} text (in) - Line to measure, already trimStart-ed.
+ * @returns {number} Net bracket depth of the line.
+ */
+function netBracketDepth(text) {
+	let depth = 0;
+	for (const character of text) {
+		if (character === "(" || character === "[" || character === "{") depth += 1;
+		else if (character === ")" || character === "]" || character === "}")
+			depth -= 1;
+	}
+	return depth;
+}
+
+/**
  * Collects the line-token documentation block directly above a unit offset.
+ *
+ * A profile that declares doc-binding attribute prefixes lets the walk skip
+ * `#[...]` attribute chains between the document and the unit: the token
+ * check runs first so document lines are never eaten, a blank line between
+ * document and attribute is tolerated while no document line has been
+ * collected, and the running net bracket depth keeps a multi-line attribute
+ * skipped whole.
  *
  * @param {string} content - Complete candidate content.
  * @param {number} unitOffset - Character offset of the unit declaration.
  * @param {string} token - Line token introducing each documentation line.
+ * @param {string[]} [attributePrefixes] (in) - Declared prefixes opening an attribute line.
  * @returns {string[] | null} Documentation lines without their token, or null when absent.
  */
-function collectPrecedingLines(content, unitOffset, token) {
+function collectPrecedingLines(content, unitOffset, token, attributePrefixes) {
+	const prefixes = Array.isArray(attributePrefixes) ? attributePrefixes : [];
+	const attributeWalk = prefixes.length > 0;
 	const before = content.slice(0, unitOffset).split("\n");
 	while (before.length > 0 && before[before.length - 1].trim() === "")
 		before.pop();
 	const docLines = [];
+	let attributeDepth = 0;
 	while (before.length > 0) {
 		const raw = before[before.length - 1].replace(/\r$/, "");
-		if (!raw.trimStart().startsWith(token)) break;
-		docLines.unshift(raw.trimStart().slice(token.length));
+		const trimmed = raw.trimStart();
+		if (trimmed.startsWith(token)) {
+			docLines.unshift(trimmed.slice(token.length));
+			before.pop();
+			continue;
+		}
+		// A blank line between the document and the attribute chain still
+		// binds: rustdoc attaches across blank lines, so the walk tolerates
+		// blanks while no document line has been collected yet. A blank
+		// above an already-collected doc ends the block, as it always did.
+		if (attributeWalk && docLines.length === 0 && trimmed === "") {
+			before.pop();
+			continue;
+		}
+		const net = netBracketDepth(trimmed);
+		const opensAttribute = prefixes.some((prefix) =>
+			trimmed.startsWith(prefix),
+		);
+		// A declared-prefix pack walks attribute chains: inside a region, on
+		// a line opening one, or on a closer-only line whose opener sits
+		// below — the upward walk meets a multi-line attribute's closers
+		// before its opener, so the running depth dips negative and returns
+		// to zero at the opener. A pack declaring no prefixes walks exactly
+		// the token lines it always walked.
+		//
+		// ponytail: the depth is string-blind and a dip can traverse a
+		// preceding block item — a previous item's closing brace directly
+		// above the doc, or a bracket inside an attribute string, leaves the
+		// region falsely open and the walk keeps going. Bounded: only ///
+		// lines inside that item can leak, because a declaration line with
+		// an open brace nets +1 and breaks the walk. Upgrade path:
+		// grammar-declared attribute node ranges.
+		const insideAttribute =
+			attributeWalk &&
+			(opensAttribute || attributeDepth > 0 || attributeDepth + net < 0);
+		if (!insideAttribute) break;
+		attributeDepth += net;
 		before.pop();
 	}
 	return docLines.length > 0 ? docLines : null;
@@ -316,18 +395,45 @@ function collectPrecedingBlock(content, unitOffset, binding) {
 }
 
 /**
- * Collects a docstring literal opened as the first statement below a unit offset.
+ * Collects a docstring literal opened as the first statement below a unit's declaration.
  *
- * @param {string} content - Complete candidate content.
- * @param {number} unitOffset - Character offset of the unit declaration.
- * @returns {string[] | null} Dedented docstring lines, or null when the body opens with no docstring.
+ * The declaration's own lines are consumed first: from the unit offset the
+ * walk consumes lines while the running net bracket depth stays above zero,
+ * so a signature wrapped across lines no longer puts a parameter in the
+ * docstring opener's place. The blank skip, opener regex, and dedent then
+ * run exactly as they always did on the lines after the declaration closes.
+ *
+ * @param {string} content (in) - Complete candidate content.
+ * @param {number} unitOffset (in) - Character offset of the unit declaration.
+ * @returns {string[] | null} Dedented docstring lines, or null when no
+ * docstring opens after the declaration closes or the declaration never closes.
  */
 function collectChildDocstring(content, unitOffset) {
 	const rest = content.slice(unitOffset);
-	const lineEnd = rest.indexOf("\n");
-	if (lineEnd === -1) return null;
-	const lines = rest.slice(lineEnd + 1).split("\n");
+	const lines = rest.split("\n");
+	// The declaration walk: while the running net bracket depth stays above
+	// zero, the current line belongs to an unclosed signature, so a wrapped
+	// signature keeps the docstring search below its closing line. A
+	// single-line `def f():` nets zero and the search starts exactly where
+	// it always did.
+	//
+	// ponytail: the depth is string-blind, the same bounded heuristic class
+	// as the attribute walk above — an unbalanced bracket inside a string in
+	// the signature miscounts: a stray opener leaves the declaration open and
+	// the walk runs to end-of-lines, a stray closer ends it early. Bounded:
+	// only the declaration's own lines are misread, because the docstring
+	// search starts after the walk. Upgrade path: grammar-declared
+	// declaration node ranges.
 	let index = 0;
+	let depth = 0;
+	while (index < lines.length) {
+		depth += netBracketDepth(lines[index].trimStart());
+		index += 1;
+		if (depth <= 0) break;
+	}
+	// A declaration that never closes (unterminated bracket, truncated
+	// candidate) walked to end-of-lines and gets the unreadable-docstring verdict.
+	if (index >= lines.length) return null;
 	while (index < lines.length && lines[index].trim() === "") index += 1;
 	if (index >= lines.length) return null;
 	const opener = /^([rbufRBUF]{0,2})("""|''')(.*)$/u.exec(lines[index].trim());
@@ -381,6 +487,7 @@ export function decodeUnitDoc(content, unitOffset, profile) {
 			content,
 			unitOffset,
 			binding?.token ?? profile.codec.headerToken,
+			binding?.attributePrefixes,
 		);
 	if (!lines) return null;
 	const sectionSpellings = profile.units?.sections ?? {};

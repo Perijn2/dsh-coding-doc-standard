@@ -10,10 +10,10 @@
  *   Core principle: Verify exact third-party versions and archive checksums before
  *   a hook or detailed verifier uses them.
  *   Setup: Run npm install, then execute node scripts/install/provision-tools.mjs; the
- *   host platform selects the pinned Doxygen asset from the manifest.
+ *   host platform selects the pinned native assets from the manifest.
  *   Workflow: Verify package-pinned JavaScript formatters, install Ruff from its
- *   pinned wheel, download and checksum-verify the host's Doxygen archive, then
- *   verify each version.
+ *   pinned wheel, download and checksum-verify the host's Doxygen archive and
+ *   shfmt binary, then verify each version.
  *   API guide: The exported provisionTools function supports installer orchestration.
  *   Worked example: node scripts/install/provision-tools.mjs --dry-run
  */
@@ -33,9 +33,12 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
 	doxygenInstallRoot,
+	nativeInstallRoot,
 	platformKey,
 	resolveDoxygenAsset,
 	resolveDoxygenBinary,
+	resolveNativeAsset,
+	resolveNativeBinary,
 	supportedDoxygenPlatforms,
 } from "../../src/policy/platform.mjs";
 
@@ -61,6 +64,10 @@ const doxygenVersion = toolManifest.doxygen.version;
 const doxygenRoot = doxygenInstallRoot(dataRoot, doxygenVersion);
 const doxygenAsset = resolveDoxygenAsset(toolManifest.doxygen);
 const doxygenBinary = resolveDoxygenBinary(dataRoot, toolManifest.doxygen);
+const shfmtVersion = toolManifest.shfmt.version;
+const shfmtRoot = nativeInstallRoot(dataRoot, "shfmt", shfmtVersion);
+const shfmtAsset = resolveNativeAsset(toolManifest.shfmt);
+const shfmtBinary = resolveNativeBinary(dataRoot, "shfmt", toolManifest.shfmt);
 
 function packageVersion(name) {
 	const path = join(
@@ -227,6 +234,38 @@ async function provisionDoxygen() {
 	);
 }
 
+async function provisionShfmt() {
+	if (!shfmtAsset || !shfmtBinary) {
+		console.warn(
+			`coding-doc-standard: no pinned shfmt ${shfmtVersion} asset for ${platformKey()}; supported: ${supportedDoxygenPlatforms(toolManifest.shfmt).join(", ")}`,
+		);
+		return;
+	}
+	if (!existsSync(shfmtBinary)) {
+		const staging = await mkdtemp(join(tmpdir(), "coding-doc-standard-shfmt-"));
+		try {
+			// A bare binary needs no extraction: the verified staging file is
+			// the executable, copied into the managed bin/ layout the shell
+			// pack's dependency declaration resolves.
+			const staged = join(staging, basename(shfmtAsset.url));
+			await downloadVerifiedArchive(shfmtAsset.url, shfmtAsset.sha256, staged);
+			await mkdir(join(shfmtRoot, "bin"), { recursive: true });
+			await copyFile(staged, shfmtBinary);
+			if (process.platform !== "win32") await chmod(shfmtBinary, 0o755);
+		} finally {
+			await rm(staging, { recursive: true, force: true });
+		}
+	}
+	const version = execFileSync(shfmtBinary, ["--version"], {
+		encoding: "utf8",
+	}).trim();
+	if (!version.includes(shfmtVersion))
+		throw new Error(`expected shfmt ${shfmtVersion}; received ${version}`);
+	console.log(
+		`coding-doc-standard: shfmt ${shfmtVersion} is ready for ${platformKey()}`,
+	);
+}
+
 /**
  * Provisions all package-supported formatter and documentation tools.
  *
@@ -243,10 +282,14 @@ export async function provisionTools({ dryRun = false } = {}) {
 		console.log(
 			`coding-doc-standard: would provision Doxygen ${doxygenVersion} at ${doxygenRoot}`,
 		);
+		console.log(
+			`coding-doc-standard: would provision shfmt ${shfmtVersion} at ${shfmtRoot}`,
+		);
 		return;
 	}
 	provisionRuff();
 	await provisionDoxygen();
+	await provisionShfmt();
 }
 
 if (

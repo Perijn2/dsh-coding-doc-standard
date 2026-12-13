@@ -130,6 +130,10 @@
 									"skipAncestors": {
 										"type": "array",
 										"items": { "type": "string" }
+									},
+									"exemption": {
+										"type": "string",
+										"description": "One complete sentence describing the exemption the rule's own exclusions honor; rendered verbatim into every finding, trailing period included."
 									}
 								}
 							}
@@ -214,7 +218,8 @@
 			"string profile.codec.continuation",
 			"string profile.codec.tag_sigil",
 			"string profile.codec.unlabeled",
-			"string profile.policy_language"
+			"string profile.policy_language",
+			"string profile.naming.rules.exemption"
 		]
 	}
 }

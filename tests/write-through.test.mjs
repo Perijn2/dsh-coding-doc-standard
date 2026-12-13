@@ -76,6 +76,18 @@ const DOCUMENTED_RS = [
 	"",
 ].join("\n");
 
+const DOCUMENTED_SH = [
+	"#!/usr/bin/env bash",
+	"# Author: Perijn Huijser",
+	"# Summary: Provides one documented function for the write-through tests.",
+	"",
+	"# Runs the documented entry point.",
+	"run() {",
+	"    echo hello",
+	"}",
+	"",
+].join("\n");
+
 /**
  * Builds a policy fixture that switches on every formatter this path can use.
  *
@@ -93,6 +105,7 @@ function fixture(overrides = {}) {
 		formatTypescriptJavascript: true,
 		formatRust: true,
 		formatDockerCompose: true,
+		formatShell: true,
 		composePatterns: ["compose.yaml", "docker-compose.yml"],
 		validatorTimeoutMs: 20_000,
 		aggregateMaxFindings: 15,
@@ -161,6 +174,11 @@ test("maps a candidate path onto its tool language", () => {
 		languageForPath("a/b/c.rs", run, fixture({ formatRust: false })),
 		null,
 	);
+	assert.equal(languageForPath("a/b/c.sh", run, policy), "shell");
+	assert.equal(
+		languageForPath("a/b/c.sh", run, fixture({ formatShell: false })),
+		null,
+	);
 	assert.equal(languageForPath("notes/plan.txt", run, policy), null);
 });
 
@@ -172,6 +190,7 @@ test("reads what a path is even where the policy formats nothing", () => {
 	assert.equal(languageOfExtension("a/b/c.py", run, off), "python");
 	assert.equal(languageOfExtension("a/b/c.mjs", run, off), "javascript");
 	assert.equal(languageOfExtension("a/b/c.rs", run, off), "rust");
+	assert.equal(languageOfExtension("a/b/c.sh", run, off), "shell");
 	assert.equal(languageOfExtension("notes/plan.txt", run, off), null);
 	assert.equal(languageForPath("a/b/c.py", run, off), null);
 });
@@ -304,6 +323,52 @@ test("writes a Rust file documentation-checked but unformatted when formatRust i
 	assert.equal(receipt.formatter, "none");
 	assert.equal(tools.calls.length, 1);
 	assert.equal(tools.calls[0].calls[0].arguments.content, DOCUMENTED_RS);
+});
+
+test("writes a shell file through the managed shfmt", async () => {
+	// REQ-067/REQ-070: the tool routes .sh through the pack-declared shfmt
+	// and writes the formatted bytes; with the toggle off the candidate
+	// lands documentation-checked and unformatted.
+	const tools = makeTools();
+	const receipt = await formatAndWrite({
+		filePath: "src/lib.sh",
+		content: DOCUMENTED_SH,
+		language: "shell",
+		exec: execution("tok-shell"),
+		tools,
+		run,
+		policy: fixture(),
+		cwd: root,
+	});
+	assert.equal(receipt.applied, true, JSON.stringify(receipt));
+	assert.equal(receipt.formatter, "shfmt");
+	assert.equal(receipt.validation, "pass", receipt.note);
+	assert.equal(receipt.changed, true);
+	assert.equal(tools.calls.length, 1);
+	const inner = tools.calls[0].calls[0];
+	assert.equal(inner.arguments.file_path, "src/lib.sh");
+	// The inner bytes carry the shfmt-formatted text, not the pending one.
+	assert.match(inner.arguments.content, /^run\(\) \{\n  echo hello\n\}$/mu);
+	assert.doesNotMatch(inner.arguments.content, /    echo hello/);
+});
+
+test("writes a shell file documentation-checked but unformatted when formatShell is off", async () => {
+	const tools = makeTools();
+	const receipt = await formatAndWrite({
+		filePath: "src/lib.sh",
+		content: DOCUMENTED_SH,
+		language: "shell",
+		exec: execution("tok-shell-off"),
+		tools,
+		run,
+		policy: fixture({ formatShell: false }),
+		cwd: root,
+	});
+	assert.equal(receipt.applied, true);
+	assert.equal(receipt.formatter, "none");
+	assert.equal(receipt.language, "shell");
+	assert.equal(tools.calls.length, 1);
+	assert.equal(tools.calls[0].calls[0].arguments.content, DOCUMENTED_SH);
 });
 
 test("refuses a path with no formatter-backed extension", async () => {

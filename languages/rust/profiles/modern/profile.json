@@ -15,11 +15,13 @@
 		"args": ["--emit", "stdout"],
 		"cleanExit": [0],
 		"diagnostics": "stderr",
-		"unavailableHint": "Install the Rust toolchain so rustfmt is on PATH, or switch formatRust off in the coding-doc-standard settings."
+		"unavailablePatterns": ["is not installed for the toolchain"],
+		"unavailableHint": "Run rustup component add rustfmt to install the component for this toolchain, or switch formatRust off in the coding-doc-standard settings."
 	},
 	"codec": {
 		"headerSyntax": "line",
 		"headerToken": "//!",
+		"headerSkipPrefixes": ["#!["],
 		"fields": {
 			"author": "Author:",
 			"summary": "Summary:",
@@ -35,7 +37,17 @@
 		"query": "queries/units.scm",
 		"docBinding": {
 			"syntax": "line",
-			"token": "///"
+			"token": "///",
+			"attributePrefixes": ["#["]
+		},
+		"sections": {
+			"parameters": "# Parameters",
+			"returns": "# Returns",
+			"errors": "# Errors",
+			"panics": "# Panics",
+			"safety": "# Safety",
+			"examples": "# Examples",
+			"notes": "# Notes"
 		}
 	},
 	"naming": {
@@ -51,13 +63,15 @@
 				"query": "[(function_item name: (_) @name) (function_signature_item name: (_) @name)]",
 				"style": "snake_case",
 				"label": "function",
-				"skipAncestors": ["impl_item"]
+				"skipAncestors": ["impl_item"],
+				"exemption": "Exempt functions declared inside a trait implementation block; they follow the trait's naming."
 			},
 			{
 				"query": "[(const_item name: (_) @name) (static_item name: (_) @name)]",
 				"style": "SCREAMING_SNAKE_CASE",
 				"label": "constant or static",
-				"skipAncestors": ["impl_item"]
+				"skipAncestors": ["impl_item"],
+				"exemption": "Exempt constants declared inside a trait implementation block; they follow the trait's convention."
 			},
 			{
 				"query": "(impl_item !trait body: (declaration_list (function_item name: (_) @name)))",

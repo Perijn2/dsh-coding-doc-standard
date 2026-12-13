@@ -14,10 +14,12 @@
  */
 
 import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { homedir, tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import {
 	formatterDeclarationFor,
 	formatWithDeclaredFormatter,
@@ -32,6 +34,27 @@ import {
 	checkSourcePublicUnits,
 	loadPolicy,
 } from "../src/hook/run.mjs";
+import { resolveNativeBinary } from "../src/policy/platform.mjs";
+
+const toolsRoot = join(
+	homedir(),
+	".dsh",
+	"plugins",
+	"coding-doc-standard",
+	"tools",
+);
+const tools = JSON.parse(
+	readFileSync(
+		join(
+			dirname(dirname(fileURLToPath(import.meta.url))),
+			"src",
+			"policy",
+			"tools.json",
+		),
+		"utf8",
+	),
+);
+const shfmtBinary = resolveNativeBinary(toolsRoot, "shfmt", tools.shfmt);
 
 /**
  * Creates and removes a temporary directory around an asynchronous test action.
@@ -113,14 +136,37 @@ test("resolves formatter declarations from packs, never from engine knowledge", 
 	assert.equal(rustFormatter.formatter.adapter, "external-command");
 	assert.equal(rustFormatter.formatter.settingsKey, "formatRust");
 	assert.equal(rustFormatter.formatter.dependency.bin, "rustfmt");
+	// REQ-067: the shell pack declares the managed shfmt through the
+	// stdin-binary adapter, gated by the default-on formatShell setting.
+	const shellFormatter = formatterDeclarationFor("script.sh");
+	assert.equal(shellFormatter.formatter.adapter, "stdin-binary");
+	assert.equal(shellFormatter.formatter.checkMode, "stdout-diff");
+	assert.equal(shellFormatter.formatter.label, "shfmt 3.13.1");
+	assert.equal(shellFormatter.formatter.settingsKey, "formatShell");
+	assert.equal(
+		shellFormatter.formatter.dependency.source,
+		"legacy-engine-tools",
+	);
+	assert.equal(shellFormatter.formatter.dependency.bin, "shfmt");
+	assert.equal(shellFormatter.formatter.dependency.version, "3.13.1");
+	assert.deepEqual(shellFormatter.formatter.args, [
+		"--filename",
+		"{path}",
+		"-i",
+		"2",
+		"-ci",
+		"-bn",
+	]);
+	assert.equal(
+		formatterDeclarationFor("script.bash").formatter.settingsKey,
+		"formatShell",
+	);
 	assert.equal(formatterDeclarationFor("example.cpp"), null);
 	for (const path of [
 		"example.go",
 		"example.cs",
 		"Example.java",
 		"Example.kt",
-		"script.sh",
-		"script.bash",
 		"Example.php",
 		"example.rb",
 		"Example.swift",
@@ -424,6 +470,86 @@ test("degrades a missing project formatter per blockOnMissingFormatter", async (
 			null,
 			"the settings key gates the check before any spawn",
 		);
+	});
+});
+
+test("denies a shfmt-dirty shell write and passes it when formatShell is off", {
+	skip:
+		!shfmtBinary || !existsSync(shfmtBinary)
+			? "the managed shfmt is not provisioned"
+			: false,
+}, async () => {
+	// REQ-069/REQ-070: the gate runs the pack-declared shfmt on .sh writes
+	// and the settings key gates the check before any spawn.
+	const dirty = [
+		"#!/usr/bin/env bash",
+		"# Author: Perijn Huijser",
+		"# Summary: Provides one documented function for the gate tests.",
+		"",
+		"# Runs the documented entry point.",
+		"run() {",
+		"\techo hello",
+		"}",
+		"",
+		"run",
+		"",
+	].join("\n");
+	const denied = await checkFormatting(
+		{ path: "script.sh", content: dirty },
+		{ ...loadPolicy(), formatOnWrite: true, formatShell: true },
+	);
+	assert.match(denied, /must match shfmt 3\.13\.1 formatting/u);
+	const allowed = await checkFormatting(
+		{ path: "script.sh", content: dirty },
+		{ ...loadPolicy(), formatOnWrite: true, formatShell: false },
+	);
+	assert.equal(allowed, null, "formatShell off skips the check");
+});
+
+test("degrades a missing managed binary formatter per blockOnMissingFormatter", async () => {
+	// REQ-072: the stdin-binary adapter resolves the managed bin layout and
+	// degrades a missing binary through the same policy gate the project
+	// toolchain path uses.
+	await withTemporaryDirectory(async (directory) => {
+		const packsRoot = join(directory, "packs");
+		await writeFakePack(packsRoot, {
+			adapter: "stdin-binary",
+			checkMode: "stdout-diff",
+			label: "managemissing 9.9.9",
+			settingsKey: "formatManagedMissing",
+			dependency: {
+				source: "legacy-engine-tools",
+				name: "definitely-missing-managed",
+				version: "9.9.9",
+				bin: "managemissing",
+			},
+			args: [],
+			cleanExit: [0],
+		});
+		const registry = loadPacks(packsRoot);
+		const candidate = { path: "example.fake", content: "alpha()\n" };
+		const allowed = await runFormatterAdapter(
+			candidate,
+			{
+				formatOnWrite: true,
+				formatManagedMissing: true,
+				blockOnMissingFormatter: false,
+			},
+			directory,
+			{ registry },
+		);
+		assert.equal(allowed, null);
+		const blocked = await runFormatterAdapter(
+			candidate,
+			{
+				formatOnWrite: true,
+				formatManagedMissing: true,
+				blockOnMissingFormatter: true,
+			},
+			directory,
+			{ registry },
+		);
+		assert.match(blocked, /managemissing 9\.9\.9/);
 	});
 });
 

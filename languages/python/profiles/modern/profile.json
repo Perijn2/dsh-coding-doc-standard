@@ -60,7 +60,8 @@
 				"query": "(function_definition name: (identifier) @name)",
 				"style": "snake_case",
 				"label": "function",
-				"excludeQuery": "[(decorated_definition (decorator (identifier) @annotation) definition: (function_definition name: (identifier) @name) (#eq? @annotation \"override\")) (decorated_definition (decorator (attribute attribute: (identifier) @annotation)) definition: (function_definition name: (identifier) @name) (#eq? @annotation \"override\"))]"
+				"excludeQuery": "[(decorated_definition (decorator (identifier) @annotation) definition: (function_definition name: (identifier) @name) (#eq? @annotation \"override\")) (decorated_definition (decorator (attribute attribute: (identifier) @annotation)) definition: (function_definition name: (identifier) @name) (#eq? @annotation \"override\"))]",
+				"exemption": "Exempt methods that override a base-class implementation by marking them with an explicit @override decorator (Python 3.12+) or @typing.override."
 			}
 		]
 	}

@@ -8,7 +8,7 @@
  *   Core principle: Unit discovery is a capability; tree-sitter, regex, npm, and external-command are interchangeable providers.
  *   Setup: A profile declares provider, grammar or pattern, and optional query.
  *   Workflow: Dispatch to the provider, normalize to discovered units, and surface unavailable providers as a typed skip.
- *   API guide: discoverUnits returns units or throws ProviderUnavailableError for a caller-visible skip.
+ *   API guide: discoverUnits returns units or throws ProviderUnavailableError for a caller-visible skip; getCompiledQuery hands out the shared compiled query.
  *   Worked example: const units = await discoverUnits(content, profile);
  */
 
@@ -44,6 +44,14 @@ const IDENTIFIER_TYPES = new Set([
 
 let parserInit = null;
 const languageCache = new Map();
+// ponytail: bounded by installed packs, evict if user packs ever grow
+const queryCache = new Map();
+// ponytail: bounded by installed packs, evict if user packs ever grow
+const querySourceCache = new Map();
+// In-flight compiles keyed like queryCache; a resolved entry lingers behind
+// its cache hit and a failed entry is dropped for the retry, so the map
+// stays the same size as the cache.
+const compilePending = new Map();
 
 /**
  * Load and cache one Tree-sitter grammar for unit and naming checks.
@@ -66,6 +74,53 @@ export async function loadGrammar(grammar) {
 		languageCache.set(grammar, await Language.load(getWasmPath(grammar)));
 	}
 	return languageCache.get(grammar);
+}
+
+/**
+ * Returns the compiled tree-sitter query shared by every caller.
+ *
+ * The returned pair is shared, not copied: matches and captures are
+ * stateless across calls, so one compiled query serves every tree. A
+ * caller must never delete the returned query — a second caller would
+ * then run a released wasm instance.
+ *
+ * @param {string} grammar (in) - Installed grammar name, for example "rust".
+ * @param {string} querySource (in) - Query text exactly as the pack ships it.
+ *
+ * @returns {Promise<{language: object, query: object}>} The shared loaded
+ * language and its compiled query; safe to hold and reuse across trees.
+ *
+ * @throws {Error} When grammar loading or query compilation fails. Failed
+ * compilations are never cached, so a bad query text throws the same error
+ * on every call. Concurrent calls for one key share a single compilation.
+ *
+ * @example
+ * ```js
+ * const { language, query } = await getCompiledQuery("rust", "(item) @unit");
+ * // shared instance: never call query.delete()
+ * ```
+ */
+export async function getCompiledQuery(grammar, querySource) {
+	const key = `${grammar}\u0000${querySource}`;
+	const hit = queryCache.get(key);
+	if (hit) return hit;
+	// One in-flight compile per key: parallel first writes of the same pack
+	// would otherwise each compile and leak the losing wasm instance.
+	let starting = compilePending.get(key);
+	if (!starting) {
+		starting = (async () => {
+			const language = await loadGrammar(grammar);
+			const query = new Query(language, querySource);
+			const entry = { language, query };
+			queryCache.set(key, entry);
+			return entry;
+		})();
+		// A failed compile drops out so every later call retries and throws
+		// the same error; the caller awaiting it sees the rejection.
+		starting.catch(() => compilePending.delete(key));
+		compilePending.set(key, starting);
+	}
+	return starting;
 }
 
 /**

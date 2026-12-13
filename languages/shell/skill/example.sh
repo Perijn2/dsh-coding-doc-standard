@@ -36,10 +36,10 @@ REPORT_FILE=./status-report.txt
 # Takes no arguments; reads the endpoint from STATUS_URL; exits 0 on the
 # first success and 1 when the endpoint answers badly.
 fetch_status() {
-	local value
-	value=$(curl -fsS "$STATUS_URL") || return 1
-	printf '%s\n' "$value" >"$REPORT_FILE"
-	printf '%s\n' "$value"
+  local value
+  value=$(curl -fsS "$STATUS_URL") || return 1
+  printf '%s\n' "$value" >"$REPORT_FILE"
+  printf '%s\n' "$value"
 }
 
 # Run the given command, retrying failures within ATTEMPT_BUDGET.
@@ -50,16 +50,16 @@ fetch_status() {
 # Example:
 #     call_with_retry fetch_status   # exit 0 (second try succeeded)
 call_with_retry() {
-	local attempt=1
-	while [ "$attempt" -le "$ATTEMPT_BUDGET" ]; do
-		if "$@"; then
-			return 0
-		fi
-		printf 'attempt %s failed: %s\n' "$attempt" "$*" >>"$REPORT_FILE"
-		if [ "$attempt" -lt "$ATTEMPT_BUDGET" ]; then
-			sleep "$ATTEMPT_INTERVAL_SECONDS"
-		fi
-		attempt=$((attempt + 1))
-	done
-	return 1
+  local attempt=1
+  while [ "$attempt" -le "$ATTEMPT_BUDGET" ]; do
+    if "$@"; then
+      return 0
+    fi
+    printf 'attempt %s failed: %s\n' "$attempt" "$*" >>"$REPORT_FILE"
+    if [ "$attempt" -lt "$ATTEMPT_BUDGET" ]; then
+      sleep "$ATTEMPT_INTERVAL_SECONDS"
+    fi
+    attempt=$((attempt + 1))
+  done
+  return 1
 }

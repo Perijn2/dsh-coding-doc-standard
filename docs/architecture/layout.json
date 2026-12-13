@@ -28,6 +28,17 @@
       ]
     },
     {
+      "slug": "declaration-naming",
+      "c4_level": "component",
+      "responsibility": "Checks identifier casing through language-pack tree-sitter queries; packs declare the rules and their exemption sentences, and the engine renders the findings.",
+      "modules": [
+        "src/engine/naming.mjs"
+      ],
+      "depends_on": [
+        "dependency-providers"
+      ]
+    },
+    {
       "slug": "dependency-providers",
       "c4_level": "component",
       "responsibility": "Resolves declared dependency providers such as tree-sitter, regex, npm, and external commands to discover units and run formatters.",

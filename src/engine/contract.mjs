@@ -75,6 +75,9 @@ export function checkDocumentation(decoded, units, profile) {
 		// gap, not a style choice.
 		if (profile?.units?.sections?.parameters) {
 			for (const entry of doc.sections?.parameters ?? []) {
+				// A section heading with nothing under it decodes to one empty
+				// entry; an empty entry carries no contract to check.
+				if (entry.trim() === "") continue;
 				if (!DIRECTION_MARKER.test(entry)) {
 					findings.push({
 						line: unit.line,

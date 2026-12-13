@@ -15,6 +15,7 @@ requires crate and dependency context.
 | TypeScript / JavaScript | `@biomejs/biome` | `2.5.12` | Production npm dependency |
 | Rust (opt-in) | `rustfmt` | Project toolchain | Installed and selected by the project |
 | Docker Compose | Prettier | `3.9.6` | Production npm dependency |
+| Shell | shfmt | `3.13.1` | Official GitHub release binary; SHA-256 verified for Windows x64, Linux x64, and macOS arm64/x64 |
 | C / C++ detailed verification | Doxygen | `1.18.0` | Official GitHub archive; SHA-256 verified for Windows x64, Linux x64, and macOS arm64/x64 |
 
 Run `npm run provision-tools` after package installation. The pre-write setting
@@ -66,6 +67,20 @@ The supplied Doxyfile must explicitly set `WARN_IF_UNDOCUMENTED`,
 `WARN_IF_DOC_ERROR`, `WARN_AS_ERROR`, and `EXTRACT_ALL` to `YES`. The plugin does
 not generate a Doxyfile because its inputs, excludes, and output location are
 project-specific.
+
+## Pinned shfmt formatting
+
+The shell pack declares shfmt `3.13.1` through the `stdin-binary` adapter in
+`languages/shell/profiles/modern/profile.json`. `npm run provision-tools`
+downloads the host's official bare binary from the mvdan/sh GitHub release,
+verifies its SHA-256 digest, and installs it under
+`~/.dsh/plugins/coding-doc-standard/tools/shfmt-3.13.1/bin/` — no extraction
+is involved. The pre-write gate pipes the candidate through
+`shfmt --filename <path> -i 2 -ci -bn`, the Google shell style flag set the
+shfmt man page documents, and diffs stdout; the detailed verifier runs the
+same pinned binary in `-d` mode for `.sh` and `.bash` paths. The default-on
+`formatShell` setting gates the check, and the settings catalog lists the
+formatter because the pack declares it.
 
 ## Project-toolchain formatters
 

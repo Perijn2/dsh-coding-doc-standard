@@ -344,6 +344,10 @@ export const Config = z.object({
 		startupPolicy.formatDockerCompose !== false,
 		"Format Compose writes with pinned Prettier.",
 	),
+	formatShell: booleanField(
+		startupPolicy.formatShell !== false,
+		"Format shell writes with pinned shfmt.",
+	),
 	blockOnMissingFormatter: booleanField(
 		startupPolicy.blockOnMissingFormatter !== false,
 		"Block a write when its pinned formatter is not provisioned. Turn off to allow unformatted writes with a notice.",
@@ -734,7 +738,7 @@ function advisoryText(policy) {
 		"- Read the rules before writing: skill coding-doc-standard, then the language-pack skill of the file you are editing (for example coding-doc-standard-python). Guessing the header format is the usual cause of a denial.",
 		"- Put the required file header and the documentation of every public unit in the same draft as the code, not in a follow-up edit.",
 		"- Prefer edit_formatted for literal replacements in existing source files; use write_formatted for complete file writes. Both format, check, and write in one step.",
-		"- language is required and must match file_path; a mismatch and a path with no pack-declared formatter are refused rather than guessed at. Rust (.rs) routes through the project toolchain's rustfmt when formatRust is on.",
+		"- language is required and must match file_path; a mismatch and a path with no pack-declared formatter are refused rather than guessed at. Rust (.rs) routes through the project toolchain's rustfmt when formatRust is on, and shell (.sh/.bash) routes through the managed shfmt when formatShell is on.",
 		"- format_code runs the same check and never writes, so use it to read the formatted text before you land it.",
 		"- A denial lists every finding for that file at once, with the rule reference that fixes them. Fix them all, then retry once.",
 		"- Vendored, generated, minified, and lockfile paths are never blocked.",
@@ -830,6 +834,7 @@ export function policyFromConfig(config, current) {
 		formatTypescriptJavascript: value("formatTypescriptJavascript") !== false,
 		formatRust: value("formatRust") === true,
 		formatDockerCompose: value("formatDockerCompose") !== false,
+		formatShell: value("formatShell") !== false,
 		blockOnMissingFormatter: value("blockOnMissingFormatter") !== false,
 		hookSettings: hookSettingsByLanguage,
 		publicUnitAdapters,
@@ -1051,9 +1056,10 @@ function registerFormatCode(ctx, livePolicy) {
 						"javascript",
 						"docker-compose",
 						"rust",
+						"shell",
 					],
 					description:
-						"Required, and it must match file_path: python for .py, typescript for .ts/.tsx/.mts/.cts, javascript for .js/.jsx/.mjs/.cjs, docker-compose for a compose file, rust for .rs. A contradiction is refused instead of formatting the bytes with the wrong parser. Rust formats through the project toolchain's rustfmt via the Rust pack's formatter declaration when formatRust is on.",
+						"Required, and it must match file_path: python for .py, typescript for .ts/.tsx/.mts/.cts, javascript for .js/.jsx/.mjs/.cjs, docker-compose for a compose file, rust for .rs, shell for .sh/.bash. A contradiction is refused instead of formatting the bytes with the wrong parser. Rust formats through the project toolchain's rustfmt via the Rust pack's formatter declaration when formatRust is on, and shell formats through the managed shfmt via the shell pack's formatter declaration when formatShell is on.",
 				},
 				formatter_args: {
 					type: "array",
@@ -1139,9 +1145,10 @@ function registerWriteFormatted(ctx, livePolicy, edits = false) {
 						"javascript",
 						"docker-compose",
 						"rust",
+						"shell",
 					],
 					description:
-						"Required, and it must match file_path: python for .py, typescript for .ts/.tsx/.mts/.cts, javascript for .js/.jsx/.mjs/.cjs, docker-compose for a compose file, rust for .rs. A contradiction is refused instead of formatting the bytes with the wrong parser. Rust formats through the project toolchain's rustfmt via the Rust pack's formatter declaration when formatRust is on.",
+						"Required, and it must match file_path: python for .py, typescript for .ts/.tsx/.mts/.cts, javascript for .js/.jsx/.mjs/.cjs, docker-compose for a compose file, rust for .rs, shell for .sh/.bash. A contradiction is refused instead of formatting the bytes with the wrong parser. Rust formats through the project toolchain's rustfmt via the Rust pack's formatter declaration when formatRust is on, and shell formats through the managed shfmt via the shell pack's formatter declaration when formatShell is on.",
 				},
 				formatter_args: {
 					type: "array",
