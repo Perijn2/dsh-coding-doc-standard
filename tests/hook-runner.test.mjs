@@ -14,6 +14,7 @@
  */
 
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
@@ -34,7 +35,13 @@ import {
 	checkSourcePublicUnits,
 	loadPolicy,
 } from "../src/hook/run.mjs";
+import { stageUserPacks } from "./helpers/stage-user-packs.mjs";
 import { resolveNativeBinary } from "../src/policy/platform.mjs";
+
+// The registry loads the user root only, so the suite stages the repository
+// packs as user packs before the first registry use; the tools link keeps
+// the pinned formatter binaries reachable under the redirected home.
+stageUserPacks("doc-standard-hook-runner-");
 
 const toolsRoot = join(
 	homedir(),
@@ -161,7 +168,33 @@ test("resolves formatter declarations from packs, never from engine knowledge", 
 		formatterDeclarationFor("script.bash").formatter.settingsKey,
 		"formatShell",
 	);
-	assert.equal(formatterDeclarationFor("example.cpp"), null);
+	// The C and C++ packs declare the managed clang-format through the
+	// stdin-binary adapter with the candidate path as the config-search
+	// anchor, gated by the default-on formatC and formatCpp settings.
+	for (const [name, settingsKey] of [
+		["example.c", "formatC"],
+		["example.h", "formatC"],
+		["example.cpp", "formatCpp"],
+	]) {
+		const formatter = formatterDeclarationFor(name).formatter;
+		assert.equal(formatter.adapter, "stdin-binary");
+		assert.equal(formatter.checkMode, "stdout-diff");
+		assert.equal(formatter.label, "clang-format 23.1.5");
+		assert.equal(formatter.settingsKey, settingsKey, name);
+		assert.equal(formatter.dependency.source, "legacy-engine-tools", name);
+		assert.equal(formatter.dependency.bin, "clang-format", name);
+		assert.equal(formatter.dependency.version, "23.1.5", name);
+		assert.deepEqual(
+			formatter.args,
+			[
+				"--assume-filename={path}",
+				"--style=file",
+				"--fallback-style=LLVM",
+				"-",
+			],
+			name,
+		);
+	}
 	for (const path of [
 		"example.go",
 		"example.cs",
@@ -245,6 +278,26 @@ test("skips unconfigured optional project public-unit adapters", async () => {
 		publicUnitAdapters: {},
 	};
 	assert.deepEqual(await checkProjectPublicUnits(candidate, policy), []);
+});
+test("a disabled pack silences its project public-unit adapter", async () => {
+	const adapterProgram =
+		'console.log(JSON.stringify({ violations: [{ line: 1, kind: "function", name: "run", message: "Missing native documentation." }] }));';
+	const policy = {
+		...loadPolicy(),
+		publicUnitDocs: { go: true },
+		packsEnabled: { go: false },
+		publicUnitAdapters: {
+			go: { command: process.execPath, args: ["-e", adapterProgram] },
+		},
+	};
+	assert.deepEqual(
+		await checkProjectPublicUnits(
+			{ path: "example.go", content: "pending" },
+			policy,
+		),
+		[],
+		"a disabled pack must not run its adapter",
+	);
 });
 test("normalizes project adapter violations from pending candidate JSON", async () => {
 	const adapterProgram = `let input = "";
@@ -374,7 +427,35 @@ test("survives a large pending payload when the adapter exits unread", async () 
 	assert.match(failures[0], /failed: exit 3/u);
 });
 
-test("accepts a rustfmt-formatted Rust candidate when the opt-in profile is enabled", async () => {
+/**
+ * Probes whether the project toolchain's rustfmt can actually run.
+ *
+ * The rust pack declares rustfmt as a project-toolchain formatter, so the
+ * accept case needs the real binary. A machine without rustfmt on PATH
+ * answers "absent": the engine degrades to the policy-gated unavailable
+ * notice, and with blockOnMissingFormatter false that is the null the test
+ * asserts. A rustup proxy without the component exits nonzero — "broken" —
+ * and the test skips there, the way the Doxygen tests skip without the
+ * pinned binary.
+ *
+ * @returns {"ok" | "absent" | "broken"} The probe outcome.
+ */
+function rustfmtProbe() {
+	const result = spawnSync(
+		process.platform === "win32" ? "rustfmt.exe" : "rustfmt",
+		["--version"],
+		{ encoding: "utf8" },
+	);
+	if (result.error) return "absent";
+	return result.status === 0 ? "ok" : "broken";
+}
+
+test("accepts a rustfmt-formatted Rust candidate when the opt-in profile is enabled", {
+	skip:
+		rustfmtProbe() === "broken"
+			? "rustfmt is on PATH but not installed for the toolchain"
+			: false,
+}, async () => {
 	assert.equal(
 		await checkFormatting(
 			{ path: "example.rs", content: "fn main() {}\n" },
