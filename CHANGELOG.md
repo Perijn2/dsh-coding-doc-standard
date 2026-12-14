@@ -16,6 +16,11 @@
   group, verified clean under the pinned Doxygen 1.18.0 with warnings as errors.
 - A repository test fails any pack golden that stacks a `@return` directly under
   a `@param` tag or an `@param` directly under the `@brief` summary line.
+- C and C++ writes format through the managed clang-format 23.1.5 formatter:
+  the packs declare `--style=file --fallback-style=LLVM` with the candidate's
+  real path as `--assume-filename`, provisioning copies the native binary out
+  of the checksum-verified PyPI wheel, the repository's own `.clang-format`
+  keeps the goldens byte-stable, and `formatC`/`formatCpp` gate the check.
 
 ### Fixed
 

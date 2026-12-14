@@ -92,10 +92,23 @@ check degrades per `blockOnMissingFormatter` with the pack's own
 `unavailableHint`. The opt-in `formatRust` setting gates the check, and the
 settings catalog lists the formatter because the pack declares it.
 
-clang-format stays detailed-only: it is coupled to a native LLVM installation,
-and the plugin cannot provision a portable pinned toolchain for it, so `verify`
-continues to reserve C++ formatting and analysis for project-aware checks.
-Doxygen provides pinned project-level C/C++ documentation verification.
+## Managed clang-format for C and C++
+
+The C and C++ packs declare clang-format `23.1.5` through the `stdin-binary`
+adapter in `languages/c/profiles/modern/profile.json` and
+`languages/cpp/profiles/modern/profile.json`. `npm run provision-tools`
+downloads the host's PyPI wheel, verifies its SHA-256 digest, and copies the
+native LLVM binary out of the wheel archive into
+`~/.dsh/plugins/coding-doc-standard/tools/clang-format-23.1.5/bin/`; the
+wheel's Python launcher is not executed because it only imports with the
+wheel root on `sys.path`. The pre-write gate pipes the candidate through
+`clang-format --assume-filename <path> --style=file --fallback-style=LLVM -`,
+so the project's own `.clang-format` always wins and a project without one
+gets LLVM density normalization, and diffs stdout. The repository ships its
+own `.clang-format` matching the goldens, so pack examples stay byte-stable
+under the same binary. The opt-in `formatC` and `formatCpp` settings gate the
+check, and the settings catalog lists the formatter because the packs declare
+it.
 
 ## Settings
 
