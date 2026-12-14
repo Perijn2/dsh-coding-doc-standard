@@ -35,6 +35,7 @@ The header must be the first content in the file; document it with tags.
 
 ```cpp
 /**
+ * @file
  * @author Perijn Huijser
  * @brief Buffer incoming status lines for one batched write.
  *
@@ -48,11 +49,21 @@ The header must be the first content in the file; document it with tags.
  */
 ```
 
+- Keep the `@file` line: without documented file, Doxygen drops the
+  file's free functions and constants instead of documenting them.
+- `@changelog` is this standard's tag, not a Doxygen command. To render
+  it without a warning, add `ALIASES += changelog="@par Changelog"` to
+  your Doxyfile.
+
 ## Class and function documents
 
 Attach a `/** @brief ... */` block directly above every class and every
 function definition — a forward declaration or in-class prototype needs
-none. The text after `@brief` is the imperative summary.
+none. The text after `@brief` is the imperative summary. Separate tag
+groups — parameters, return, example — with a blank documentation line;
+entries inside one group stay adjacent with their columns aligned. Write
+`@return` type first — `@return int: meaning`, never a made-up result
+name before the type — and cover named cases with `@retval` lines.
 
 ```cpp
 /**
@@ -83,3 +94,5 @@ public:
 `struct`, `enum`, and free constants are not units here — function
 definitions and `class` definitions are. Document a public `struct` or
 enum with the same `/** @brief ... */` block anyway; readers expect it.
+Give every variant and field a one-line `/**< ... */` comment after the
+member, and constants a one-line block above the `#define`.

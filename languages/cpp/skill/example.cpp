@@ -1,4 +1,5 @@
 /**
+ * @file
  * @author Perijn Huijser
  * @brief Buffer incoming status lines for one batched write.
  *
@@ -29,11 +30,15 @@ class StatusBuffer {
 public:
 	/**
 	 * @brief Append one status line to the buffer.
+	 *
+	 * @param line (in) const std::string&: status line to buffer
 	 */
 	void push(const std::string& line) { lines_.push_back(line); }
 
 	/**
 	 * @brief Return how many lines are waiting to be flushed.
+	 *
+	 * @return int: lines held; 0 when the buffer is empty
 	 */
 	int pending() const { return (int)lines_.size(); }
 
@@ -49,9 +54,10 @@ private:
 /**
  * @brief Copy a status label into out, trimming trailing blanks.
  *
- * @param label (in) const char*: NUL-terminated source label
- * @param out (out) char*: destination buffer, at least strlen(label) + 1 bytes
- * @return length int: bytes written to out, not counting the terminator
+ * @param label (in)  const char*: NUL-terminated source label
+ * @param out   (out) char*:       destination buffer, at least strlen(label) + 1 bytes
+ *
+ * @return int: bytes written to out, not counting the terminator
  */
 int trim_label(const char* label, char* out) {
 	int n = 0;
