@@ -12,8 +12,8 @@
  *   Setup: Run npm install, then execute node scripts/install/provision-tools.mjs; the
  *   host platform selects the pinned native assets from the manifest.
  *   Workflow: Verify package-pinned JavaScript formatters, install Ruff from its
- *   pinned wheel, download and checksum-verify the host's Doxygen archive and
- *   shfmt binary, then verify each version.
+ *   pinned wheel, download and checksum-verify the host's Doxygen archive,
+ *   shfmt binary, and clang-format wheel, then verify each version.
  *   API guide: The exported provisionTools function supports installer orchestration.
  *   Worked example: node scripts/install/provision-tools.mjs --dry-run
  */
@@ -68,6 +68,19 @@ const shfmtVersion = toolManifest.shfmt.version;
 const shfmtRoot = nativeInstallRoot(dataRoot, "shfmt", shfmtVersion);
 const shfmtAsset = resolveNativeAsset(toolManifest.shfmt);
 const shfmtBinary = resolveNativeBinary(dataRoot, "shfmt", toolManifest.shfmt);
+const clangFormat = toolManifest["clang-format"];
+const clangFormatVersion = clangFormat.version;
+const clangFormatRoot = nativeInstallRoot(
+	dataRoot,
+	"clang-format",
+	clangFormatVersion,
+);
+const clangFormatAsset = resolveNativeAsset(clangFormat);
+const clangFormatBinary = resolveNativeBinary(
+	dataRoot,
+	"clang-format",
+	clangFormat,
+);
 
 function packageVersion(name) {
 	const path = join(
@@ -173,6 +186,18 @@ function extractArchive(archivePath, destination) {
 		});
 		return;
 	}
+	if (archivePath.endsWith(".whl")) {
+		// Wheels are ZIP archives; GNU tar on Linux cannot open them, so the
+		// Python standard library extracts them on every host, the same
+		// interpreter Ruff's pip install already requires.
+		const python = process.platform === "win32" ? "py" : "python3";
+		const args =
+			process.platform === "win32"
+				? ["-3", "-m", "zipfile", "-e", archivePath, destination]
+				: ["-m", "zipfile", "-e", archivePath, destination];
+		execFileSync(python, args, { stdio: "inherit" });
+		return;
+	}
 	if (process.platform === "win32") {
 		execFileSync(
 			"powershell",
@@ -266,6 +291,59 @@ async function provisionShfmt() {
 	);
 }
 
+async function provisionClangFormat() {
+	if (!clangFormatAsset || !clangFormatBinary) {
+		console.warn(
+			`coding-doc-standard: no pinned clang-format ${clangFormatVersion} asset for ${platformKey()}; supported: ${supportedDoxygenPlatforms(clangFormat).join(", ")}`,
+		);
+		return;
+	}
+	if (!existsSync(clangFormatBinary)) {
+		const staging = await mkdtemp(
+			join(tmpdir(), "coding-doc-standard-clang-format-"),
+		);
+		try {
+			// The wheel's bin/ entry is a Python launcher that only imports
+			// when the wheel root is on sys.path; the native LLVM binary it
+			// wraps is copied into the managed bin/ layout the C and C++
+			// packs' dependency declarations resolve.
+			const archivePath = join(staging, basename(clangFormatAsset.url));
+			await downloadVerifiedArchive(
+				clangFormatAsset.url,
+				clangFormatAsset.sha256,
+				archivePath,
+			);
+			const extracted = join(staging, "extracted");
+			await mkdir(extracted, { recursive: true });
+			extractArchive(archivePath, extracted);
+			const source = join(
+				extracted,
+				...clangFormatAsset.archivePath.split("/"),
+			);
+			if (!existsSync(source)) {
+				throw new Error(
+					`expected ${clangFormatAsset.archivePath} inside ${basename(clangFormatAsset.url)}`,
+				);
+			}
+			await mkdir(join(clangFormatRoot, "bin"), { recursive: true });
+			await copyFile(source, clangFormatBinary);
+			if (process.platform !== "win32") await chmod(clangFormatBinary, 0o755);
+		} finally {
+			await rm(staging, { recursive: true, force: true });
+		}
+	}
+	const version = execFileSync(clangFormatBinary, ["--version"], {
+		encoding: "utf8",
+	}).trim();
+	if (!version.startsWith(`clang-format version ${clangFormatVersion}`))
+		throw new Error(
+			`expected clang-format ${clangFormatVersion}; received ${version}`,
+		);
+	console.log(
+		`coding-doc-standard: clang-format ${clangFormatVersion} is ready for ${platformKey()}`,
+	);
+}
+
 /**
  * Provisions all package-supported formatter and documentation tools.
  *
@@ -285,11 +363,15 @@ export async function provisionTools({ dryRun = false } = {}) {
 		console.log(
 			`coding-doc-standard: would provision shfmt ${shfmtVersion} at ${shfmtRoot}`,
 		);
+		console.log(
+			`coding-doc-standard: would provision clang-format ${clangFormatVersion} at ${clangFormatRoot}`,
+		);
 		return;
 	}
 	provisionRuff();
 	await provisionDoxygen();
 	await provisionShfmt();
+	await provisionClangFormat();
 }
 
 if (

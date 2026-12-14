@@ -26,5 +26,25 @@
 			"close": "*/",
 			"continuation": "*"
 		}
+	},
+	"formatter": {
+		"adapter": "stdin-binary",
+		"checkMode": "stdout-diff",
+		"label": "clang-format 23.1.5",
+		"settingsKey": "formatCpp",
+		"dependency": {
+			"source": "legacy-engine-tools",
+			"name": "clang-format",
+			"version": "23.1.5",
+			"bin": "clang-format"
+		},
+		"args": [
+			"--assume-filename={path}",
+			"--style=file",
+			"--fallback-style=LLVM",
+			"-"
+		],
+		"cleanExit": [0],
+		"diagnostics": "stderr"
 	}
 }

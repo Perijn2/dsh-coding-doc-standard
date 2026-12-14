@@ -14,6 +14,36 @@
 		"version": "3.9.6",
 		"source": "npm"
 	},
+	"clang-format": {
+		"version": "23.1.5",
+		"source": "PyPI",
+		"assets": {
+			"win32-x64": {
+				"url": "https://files.pythonhosted.org/packages/7b/67/b91fb3483ca5cdb468fa5e72d836736de5ec29154cc3f58718de6192bc12/clang_format-23.1.5-py2.py3-none-win_amd64.whl",
+				"sha256": "18a4a1a698dd52ed4e288c97d99e93910f8f9d0128b266f65021ecf39c85d034",
+				"archivePath": "clang_format/data/bin/clang-format.exe",
+				"executable": "bin/clang-format.exe"
+			},
+			"linux-x64": {
+				"url": "https://files.pythonhosted.org/packages/0e/cc/06adcfb7dfaea4d2c1929202021d4afcdc26915dc75fc0c72d63855da553/clang_format-23.1.5-py2.py3-none-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+				"sha256": "d97ce49911ba8c89ef3f3c0735a9c7818e4780ab4812c67d1c5fcd829d16ae52",
+				"archivePath": "clang_format/data/bin/clang-format",
+				"executable": "bin/clang-format"
+			},
+			"darwin-arm64": {
+				"url": "https://files.pythonhosted.org/packages/0a/a9/3a17b3eac861ae4d67dd1bed59672028ac66007da056691553ab6cfa1be5/clang_format-23.1.5-py2.py3-none-macosx_11_0_arm64.whl",
+				"sha256": "3fb740335d939dd02252cd5075050fc8858466b16cf9c1efa2f52da3baa816a7",
+				"archivePath": "clang_format/data/bin/clang-format",
+				"executable": "bin/clang-format"
+			},
+			"darwin-x64": {
+				"url": "https://files.pythonhosted.org/packages/61/b0/a1d8cd44d504469b4e11d39bb56b7201f8680cbf611d22c8aa3b29cc57fd/clang_format-23.1.5-py2.py3-none-macosx_10_9_x86_64.whl",
+				"sha256": "32ec7498f9f1672dff2e65624cf317a1fd64e48a4f582d6c172d440c511bff00",
+				"archivePath": "clang_format/data/bin/clang-format",
+				"executable": "bin/clang-format"
+			}
+		}
+	},
 	"doxygen": {
 		"version": "1.18.0",
 		"source": "official GitHub release",

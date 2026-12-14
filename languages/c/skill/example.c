@@ -125,7 +125,7 @@ int frame_parse(const uint8_t* raw, Frame* out) {
 	case STATUS_DECODE_FAILED:
 	case STATUS_SINK_FULL:
 	case STATUS_BUSY:
-		out->status = raw[0];
+		out->status   = raw[0];
 		out->sequence = raw[1];
 		return 0;
 	default:

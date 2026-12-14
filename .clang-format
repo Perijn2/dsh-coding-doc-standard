@@ -1,0 +1,15 @@
+# House style for this repository's C and C++ files, including the pack
+# goldens, so they stay byte-stable under the pinned formatter. Projects
+# bring their own .clang-format; clang-format picks the nearest one.
+BasedOnStyle: LLVM
+IndentWidth: 8
+TabWidth: 8
+UseTab: ForIndentation
+ColumnLimit: 100
+ReflowComments: false
+IndentCaseLabels: false
+MaxEmptyLinesToKeep: 2
+AlignTrailingComments: true
+AlignConsecutiveAssignments: true
+PointerAlignment: Left
+AccessModifierOffset: -8
